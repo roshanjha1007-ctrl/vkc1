@@ -69,20 +69,29 @@ integration('additive database setup creates idempotency and webhook tables and 
   assert.ok(indexes.has('app_webhook_events:app_webhook_events_retry_idx'));
 });
 
-integration('store settings upgrade the old default split and preserve explicit custom splits', async () => {
+integration('store settings upgrade old default splits to 30/70 and preserve explicit custom splits', async () => {
   await StoreSettings.create({ singletonKey: 'GLOBAL_SETTINGS', advancePercent: 10, paymentSplitVersion: 1 });
   const settings = await StoreSettings.getSettings();
-  assert.equal(settings.advancePercent, 40);
-  assert.equal(settings.paymentSplitVersion, 2);
+  assert.equal(settings.advancePercent, 30);
+  assert.equal(settings.paymentSplitVersion, 3);
 
   await StoreSettings.findOneAndUpdate(
     { singletonKey: 'GLOBAL_SETTINGS' },
-    { $set: { advancePercent: 25, paymentSplitVersion: 1 } },
+    { $set: { advancePercent: 40, paymentSplitVersion: 2 } },
+    { new: true }
+  );
+  const fromLastDefault = await StoreSettings.getSettings();
+  assert.equal(fromLastDefault.advancePercent, 30);
+  assert.equal(fromLastDefault.paymentSplitVersion, 3);
+
+  await StoreSettings.findOneAndUpdate(
+    { singletonKey: 'GLOBAL_SETTINGS' },
+    { $set: { advancePercent: 25, paymentSplitVersion: 2 } },
     { new: true }
   );
   const custom = await StoreSettings.getSettings();
   assert.equal(custom.advancePercent, 25);
-  assert.equal(custom.paymentSplitVersion, 2);
+  assert.equal(custom.paymentSplitVersion, 3);
 });
 
 integration('database row locks serialize payment-intent initiation and preserve unrelated order fields', async () => {

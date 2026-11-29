@@ -18,7 +18,7 @@ const {
 const { notifyOrderEvent } = require('../utils/notifications');
 const { streamGstInvoicePdf } = require('../utils/pdfInvoice');
 const { INDIAN_STATES_AND_UTS } = require('../utils/india');
-const { getQuantityIncrement } = require('../utils/priceSlabs');
+const { validateOrderLineItems } = require('../utils/quantityValidation');
 const { hashRequest, validateIdempotencyKey } = require('../utils/idempotency');
 const WebhookEvent = require('../models/WebhookEvent');
 
@@ -29,7 +29,7 @@ const createOrderSchema = z.object({
     .array(
       z.object({
         productId: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid product ID'),
-        quantity: z.number().int().positive(),
+        quantity: z.number().int().positive().refine(Number.isSafeInteger, 'Quantity must be a safe whole number'),
       })
     )
     .min(1, 'Cart cannot be empty'),
@@ -54,7 +54,7 @@ const previewSchema = z.object({
     .array(
       z.object({
         productId: z.string().regex(/^[a-f\d]{24}$/i),
-        quantity: z.number().int().positive(),
+        quantity: z.number().int().positive().refine(Number.isSafeInteger, 'Quantity must be a safe whole number'),
       })
     )
     .min(1),
@@ -131,46 +131,9 @@ async function startOrResumePayment({ orderId, buyerId, leg }) {
 }
 
 async function loadAndValidateLineItems(itemsInput, checkStock = true) {
-  const quantities = new Map();
-  for (const item of itemsInput) {
-    quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
-  }
-  const ids = [...quantities.keys()];
+  const ids = [...new Set(itemsInput.map((item) => item.productId))];
   const products = await Product.find({ _id: { $in: ids }, isActive: true });
-  const productMap = new Map(products.map((p) => [String(p._id), p]));
-
-  const lineInputs = [];
-  for (const [productId, quantity] of quantities) {
-    const product = productMap.get(productId);
-    if (!product) {
-      const err = new Error('One or more products are unavailable.');
-      err.statusCode = 400;
-      throw err;
-    }
-    if (quantity < product.moq) {
-      const err = new Error(
-        `Minimum order quantity (MOQ) for ${product.name} is ${product.moq} ${product.unit}.`
-      );
-      err.statusCode = 400;
-      throw err;
-    }
-    const quantityIncrement = getQuantityIncrement(product);
-    if ((quantity - product.moq) % quantityIncrement !== 0) {
-      const err = new Error(`Quantity for ${product.name} must increase in packs of ${quantityIncrement} ${product.unit} from its MOQ of ${product.moq}.`);
-      err.statusCode = 400;
-      throw err;
-    }
-    const availableStock = Number(product.stockQty) - Number(product.reservedQty || 0);
-    if (checkStock && quantity > availableStock) {
-      const err = new Error(
-        `Insufficient stock for ${product.name}. Available: ${Math.max(0, availableStock)} ${product.unit}.`
-      );
-      err.statusCode = 400;
-      throw err;
-    }
-    lineInputs.push({ product, quantity });
-  }
-  return lineInputs;
+  return validateOrderLineItems(itemsInput, products, checkStock);
 }
 
 /**

@@ -1,31 +1,9 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { addProductToItems, getCartCount } from '../utils/cartAdd';
 
 const CartContext = createContext(null);
 const STORAGE_KEY = 'bulksetu_cart_v1';
-
-export function quantityIncrement(product) {
-  const configured = Number(product?.quantityIncrement);
-  if (Number.isInteger(configured) && configured > 0) return configured;
-  const match = String(product?.packSize || '').match(/^\s*(\d+(?:\.\d+)?)\s*(kg|kgs|l|litre|litres)?\b/i);
-  const packUnit = match?.[2]?.toLowerCase();
-  const unit = String(product?.unit || '').toLowerCase();
-  if (match && (!packUnit || (unit === 'kg' && ['kg', 'kgs'].includes(packUnit)) || (unit === 'litre' && ['l', 'litre', 'litres'].includes(packUnit)))) {
-    const size = Number(match[1]);
-    if (Number.isInteger(size) && size > 0) return size;
-  }
-  return 1;
-}
-
-export function normalizeCartQuantity(product, requested, available = Number(product?.stockQty)) {
-  const step = quantityIncrement(product);
-  const min = Number(product?.moq || 1);
-  const stock = Number(available || 0);
-  if (stock < min) return 0;
-  const value = Number(requested);
-  const safe = Number.isFinite(value) ? value : min;
-  const max = min + Math.floor((stock - min) / step) * step;
-  return Math.min(max, Math.max(min, min + Math.round((safe - min) / step) * step));
-}
 
 export function resolveClientSlabPrice(product, qty) {
   const slabs = [...(product.priceSlabs || [])].sort((a, b) => Number(a.minQty) - Number(b.minQty));
@@ -36,6 +14,10 @@ export function resolveClientSlabPrice(product, qty) {
     if (i < slabs.length - 1) {
       if (!Number.isInteger(Number(slab.maxQty)) || Number(slab.maxQty) < Number(slab.minQty) || Number(slabs[i + 1].minQty) !== Number(slab.maxQty) + 1) return null;
     } else if (slab.maxQty !== null && slab.maxQty !== undefined) return null;
+  }
+  if (Number(qty) < Number(product.moq)) {
+    const basePrice = Number(product.basePrice);
+    return Number.isFinite(basePrice) && basePrice > 0 ? basePrice : Number(slabs[0].price);
   }
   slabs.reverse();
   for (const s of slabs) {
@@ -54,50 +36,59 @@ export function CartProvider({ children }) {
       return [];
     }
   });
+  const [toast, setToast] = useState(null);
+  const itemsRef = useRef(items);
+  const toastTimer = useRef(null);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
   }, [items]);
 
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
+
   const addToCart = (product, quantity) => {
-    const available = Math.max(0, Number(product.stockQty) || 0);
-    if (available < Number(product.moq)) return;
-    const safeQty = normalizeCartQuantity(product, quantity, available);
-    setItems((prev) => {
-      const idx = prev.findIndex((i) => i.product._id === product._id);
-      if (idx >= 0) {
-        const next = [...prev];
-        next[idx] = { product, quantity: normalizeCartQuantity(product, next[idx].quantity + safeQty, available) };
-        return next;
-      }
-      return [...prev, { product, quantity: safeQty }];
-    });
+    const result = addProductToItems(itemsRef.current, product, quantity);
+    if (result.error) return result;
+    itemsRef.current = result.items;
+    setItems(result.items);
+    setToast({ message: `${product.name} added to cart successfully.` });
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 4500);
+    return { error: '' };
   };
 
   const updateQty = (productId, newQty) => {
-    setItems((prev) =>
-      prev.map((i) =>
-        i.product._id === productId
-          ? {
-              ...i,
-              quantity: normalizeCartQuantity(i.product, newQty),
-            }
-          : i
-      )
-    );
+    const next = itemsRef.current.map((item) => item.product._id === productId
+      ? { ...item, quantity: newQty }
+      : item);
+    itemsRef.current = next;
+    setItems(next);
   };
 
   const removeFromCart = (productId) => {
-    setItems((prev) => prev.filter((i) => i.product._id !== productId));
+    const next = itemsRef.current.filter((item) => item.product._id !== productId);
+    itemsRef.current = next;
+    setItems(next);
   };
 
-  const clearCart = () => setItems([]);
+  const clearCart = () => {
+    itemsRef.current = [];
+    setItems([]);
+  };
 
   return (
     <CartContext.Provider
-      value={{ items, addToCart, updateQty, removeFromCart, clearCart, count: items.length }}
+      value={{ items, addToCart, updateQty, removeFromCart, clearCart, count: getCartCount(items) }}
     >
       {children}
+      {toast && (
+        <div className="cart-toast" role="status" aria-live="polite">
+          <span className="cart-toast-check" aria-hidden="true">✓</span>
+          <span>{toast.message}</span>
+          <Link to="/cart" onClick={() => setToast(null)}>View cart</Link>
+          <button type="button" aria-label="Dismiss notification" onClick={() => setToast(null)}>×</button>
+        </div>
+      )}
     </CartContext.Provider>
   );
 }

@@ -1,6 +1,7 @@
 const { createModel } = require('./store');
 const { pool } = require('../config/db');
 const crypto = require('crypto');
+const { getOrderQuantityError } = require('../utils/quantityValidation');
 
 const Order = createModel('Order', 'app_orders');
 
@@ -99,9 +100,15 @@ Order.createWithInventoryReservation = async (input, reservationMinutes = 20, ch
     for (const [productId, quantity] of quantities) {
       const product = products.get(productId);
       const available = product ? Number(product.stockQty) - Number(product.reservedQty || 0) : 0;
-      if (!product || !product.isActive || available < quantity) {
+      if (!product || !product.isActive) {
         const err = new Error(`Insufficient available stock for product ${productId}.`);
         err.statusCode = 409;
+        throw err;
+      }
+      const quantityError = getOrderQuantityError(product, quantity, available);
+      if (quantityError) {
+        const err = new Error(quantityError.message);
+        err.statusCode = quantityError.statusCode === 400 ? 409 : quantityError.statusCode;
         throw err;
       }
     }
@@ -301,7 +308,7 @@ Order.recordAdvancePayment = async ({ orderId, payment, actor }) => {
       action: 'ADVANCE_PAID',
       actor,
       note: inventoryAvailable
-        ? `${order.advancePayment.percent ?? 40}% advance (₹${order.advancePayment.amount}) verified. Request sent to Admin.`
+        ? `${order.advancePayment.percent ?? (order.grandTotal > 0 ? Math.round(order.advancePayment.amount / order.grandTotal * 100) : 30)}% advance (₹${order.advancePayment.amount}) verified. Request sent to Admin.`
         : `Advance payment verified, but inventory is unavailable; manual reconciliation is required.`,
       at: now,
     });

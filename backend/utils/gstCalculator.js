@@ -102,7 +102,7 @@ function calculateOrderTotals(lineInputs, buyerState, deliverySpeed, settings) {
 
   const grandTotal = round2(subtotal + totalGst + deliveryFee);
 
-  const advancePercent = Number(settings.advancePercent ?? 40);
+  const advancePercent = Number(settings.advancePercent ?? 30);
   const balancePercent = round2(100 - advancePercent);
   const advanceAmount = round2((grandTotal * advancePercent) / 100);
   const balanceAmount = round2(grandTotal - advanceAmount);

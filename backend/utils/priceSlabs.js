@@ -1,7 +1,7 @@
 function inspectPriceSlabs(slabs, moq) {
   const issues = [];
   if (!Array.isArray(slabs) || slabs.length === 0) return ['At least one price slab is required.'];
-  if (!Number.isInteger(moq) || moq < 1) issues.push('MOQ must be a positive whole number.');
+  if (!Number.isSafeInteger(moq) || moq < 1) issues.push('MOQ must be a positive whole number.');
 
   const ordered = [...slabs].sort((a, b) => Number(a.minQty) - Number(b.minQty));
   if (Number(ordered[0]?.minQty) !== Number(moq)) {
@@ -10,8 +10,8 @@ function inspectPriceSlabs(slabs, moq) {
   ordered.forEach((slab, index) => {
     const min = Number(slab.minQty);
     const max = slab.maxQty == null ? null : Number(slab.maxQty);
-    if (!Number.isInteger(min) || min < 1) issues.push(`Slab ${index + 1} minimum quantity must be a positive whole number.`);
-    if (max !== null && (!Number.isInteger(max) || max < min)) {
+    if (!Number.isSafeInteger(min) || min < 1) issues.push(`Slab ${index + 1} minimum quantity must be a positive whole number.`);
+    if (max !== null && (!Number.isSafeInteger(max) || max < min)) {
       issues.push(`Slab ${index + 1} maximum quantity must be a whole number greater than or equal to its minimum.`);
     }
     if (!Number.isFinite(Number(slab.price)) || Number(slab.price) <= 0) {
@@ -29,29 +29,4 @@ function inspectPriceSlabs(slabs, moq) {
   return issues;
 }
 
-function getQuantityIncrement(product) {
-  const configured = Number(product?.quantityIncrement);
-  if (Number.isInteger(configured) && configured > 0) return configured;
-  const pack = String(product?.packSize || '').match(/^\s*(\d+(?:\.\d+)?)\s*(kg|kgs|l|litre|litres)?\b/i);
-  const packUnit = pack?.[2]?.toLowerCase();
-  const productUnit = String(product?.unit || '').toLowerCase();
-  if (pack && (!packUnit || (productUnit === 'kg' && ['kg', 'kgs'].includes(packUnit)) || (productUnit === 'litre' && ['l', 'litre', 'litres'].includes(packUnit)))) {
-    const size = Number(pack[1]);
-    if (Number.isInteger(size) && size > 0) return size;
-  }
-  return 1;
-}
-
-function normalizeQuantity(product, requested, available = Number(product?.stockQty)) {
-  const step = getQuantityIncrement(product);
-  const min = Number(product?.moq || 1);
-  const stock = Number(available || 0);
-  if (stock < min) return 0;
-  const value = Number(requested);
-  const safeValue = Number.isFinite(value) ? value : min;
-  const stepped = min + Math.round((safeValue - min) / step) * step;
-  const max = min + Math.floor((stock - min) / step) * step;
-  return Math.min(max, Math.max(min, stepped));
-}
-
-module.exports = { inspectPriceSlabs, getQuantityIncrement, normalizeQuantity };
+module.exports = { inspectPriceSlabs };

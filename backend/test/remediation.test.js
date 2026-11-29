@@ -1,11 +1,17 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { inspectPriceSlabs, getQuantityIncrement, normalizeQuantity } = require('../utils/priceSlabs');
+const { inspectPriceSlabs } = require('../utils/priceSlabs');
+const { getOrderQuantityError, validateOrderLineItems } = require('../utils/quantityValidation');
 const { calculateDashboardMetrics } = require('../utils/dashboardMetrics');
 const { hashRequest, validateIdempotencyKey } = require('../utils/idempotency');
 const csrfProtection = require('../middleware/csrf');
 const { createCsrfToken, isValidCsrfToken } = csrfProtection;
 const { resolveSlabPrice, calculateOrderTotals } = require('../utils/gstCalculator');
+const { getPaymentSplitUpgrade } = require('../utils/paymentSplit');
+
+const assertThrowsMatching = (fn, statusCode, messagePattern) => {
+  assert.throws(fn, (err) => err.statusCode === statusCode && messagePattern.test(err.message));
+};
 
 test('price slabs require contiguous, non-overlapping MOQ coverage and an open final tier', () => {
   assert.deepEqual(inspectPriceSlabs([
@@ -14,6 +20,7 @@ test('price slabs require contiguous, non-overlapping MOQ coverage and an open f
   assert.ok(inspectPriceSlabs([{ minQty: 10, maxQty: 20, price: 12 }, { minQty: 20, price: 10 }], 10).length);
   assert.ok(inspectPriceSlabs([{ minQty: 11, maxQty: null, price: -1 }], 10).length);
   assert.ok(inspectPriceSlabs([{ minQty: 10, maxQty: null, price: 0 }], 10).length);
+  assert.ok(inspectPriceSlabs([{ minQty: 10, maxQty: null, price: 1 }], Number.MAX_SAFE_INTEGER + 1).length);
 });
 
 test('price lookup uses inclusive slab boundaries and rejects invalid legacy gaps', () => {
@@ -23,16 +30,25 @@ test('price lookup uses inclusive slab boundaries and rejects invalid legacy gap
   assert.throws(() => resolveSlabPrice({ ...product, priceSlabs: [{ minQty: 10, maxQty: 15, price: 12 }, { minQty: 17, maxQty: null, price: 10 }] }, 16), { statusCode: 409 });
 });
 
-test('40/60 default split and 100 percent advance create consistent payment totals', () => {
+test('30/70 default split and 100 percent advance create consistent payment totals', () => {
   const product = { _id: 'p1', sku: 'SKU', name: 'Bulk Rice', packSize: '10 kg', unit: 'kg', moq: 10, hsnCode: '1006', gstRate: 5, priceSlabs: [{ minQty: 10, maxQty: null, price: 100 }] };
   const baseSettings = { state: 'Maharashtra', freeDeliveryThreshold: 0, standardDeliveryFee: 0, expressDeliveryFee: 0 };
   const full = calculateOrderTotals([{ product, quantity: 10 }], 'Maharashtra', 'standard', { ...baseSettings, advancePercent: 100 });
   assert.equal(full.advanceAmount, full.grandTotal);
   assert.equal(full.balanceAmount, 0);
   const normal = calculateOrderTotals([{ product, quantity: 10 }], 'Maharashtra', 'standard', baseSettings);
-  assert.equal(normal.advancePercent, 40);
-  assert.equal(normal.balancePercent, 60);
+  assert.equal(normal.advancePercent, 30);
+  assert.equal(normal.balancePercent, 70);
+  assert.equal(normal.advanceAmount, Math.round(normal.grandTotal * 0.3 * 100) / 100);
+  assert.equal(normal.balanceAmount, Math.round(normal.grandTotal * 0.7 * 100) / 100);
   assert.equal(normal.advanceAmount + normal.balanceAmount, normal.grandTotal);
+});
+
+test('payment split migration upgrades both old defaults and preserves custom percentages', () => {
+  assert.deepEqual(getPaymentSplitUpgrade({ paymentSplitVersion: 1, advancePercent: 10 }), { paymentSplitVersion: 3, advancePercent: 30 });
+  assert.deepEqual(getPaymentSplitUpgrade({ paymentSplitVersion: 2, advancePercent: 40 }), { paymentSplitVersion: 3, advancePercent: 30 });
+  assert.deepEqual(getPaymentSplitUpgrade({ paymentSplitVersion: 2, advancePercent: 25 }), { paymentSplitVersion: 3 });
+  assert.equal(getPaymentSplitUpgrade({ paymentSplitVersion: 3, advancePercent: 30 }), null);
 });
 
 test('PostgreSQL prefer mode permits TLS without a CA; other modes verify certificates', async () => {
@@ -69,14 +85,65 @@ test('PostgreSQL prefer mode permits TLS without a CA; other modes verify certif
   }
 });
 
-test('quantity increments follow configured pack size and normalize within stock', () => {
-  const product = { moq: 25, stockQty: 150, unit: 'kg', packSize: '25 kg' };
-  assert.equal(getQuantityIncrement(product), 25);
-  assert.equal(normalizeQuantity(product, 51), 50);
-  assert.equal(normalizeQuantity(product, 999), 150);
-  assert.equal(normalizeQuantity(product, 50, 40), 25);
-  assert.equal(normalizeQuantity({ moq: 110, quantityIncrement: 50 }, 120, 300), 110);
-  assert.equal(normalizeQuantity({ moq: 110, quantityIncrement: 50 }, 161, 300), 160);
+test('MOQ is a minimum validation rule, not an increment or rounding rule', () => {
+  const product = { _id: 'p45', name: 'Sunflower Oil', unit: 'litre', moq: 45, quantityIncrement: 50, stockQty: 100 };
+  for (const quantity of [1, 20, 44]) {
+    const error = getOrderQuantityError(product, quantity, product.stockQty);
+    assert.equal(error.statusCode, 400);
+    assert.match(error.message, /\(MOQ\) of 45 litre/);
+  }
+  for (const quantity of [45, 46, 50, 100]) {
+    assert.equal(getOrderQuantityError(product, quantity, product.stockQty), null);
+  }
+  assert.equal(getOrderQuantityError({ ...product, moq: 1 }, 1, 100), null);
+});
+
+test('order quantity validation rejects malformed, fractional, unsafe, and over-stock quantities', () => {
+  const product = { _id: 'p1', name: 'Rice', unit: 'kg', moq: 1, stockQty: 45 };
+  for (const quantity of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.equal(getOrderQuantityError(product, quantity, product.stockQty).statusCode, 400);
+  }
+  assert.equal(getOrderQuantityError(product, 46, product.stockQty).statusCode, 400);
+  assert.equal(getOrderQuantityError({ ...product, moq: 0 }, 1, 45).statusCode, 409);
+  assert.equal(getOrderQuantityError({ ...product, moq: 'invalid' }, 1, 45).statusCode, 409);
+  assert.equal(getOrderQuantityError({ ...product, moq: '1' }, 1, 45).statusCode, 409);
+  assert.equal(getOrderQuantityError({ ...product, moq: true }, 1, 45).statusCode, 409);
+  assert.equal(getOrderQuantityError({ ...product, moq: undefined }, 1, 45).statusCode, 409);
+  assert.equal(getOrderQuantityError(product, 1, -1).statusCode, 409);
+  assert.equal(getOrderQuantityError({ ...product, stockQty: '45' }, 1, 45).statusCode, 409);
+});
+
+test('server validates combined cart lines against database products, ignoring buyer-supplied MOQ', () => {
+  const product = { _id: 'p45', name: 'Oil', unit: 'litre', moq: 45, stockQty: 100, isActive: true };
+  assertThrowsMatching(() => validateOrderLineItems([
+    { productId: 'p45', quantity: 44, moq: 1 },
+  ], [product]), 400, /\(MOQ\) of 45 litre/);
+  assert.deepEqual(validateOrderLineItems([
+    { productId: 'p45', quantity: 20, moq: 1 },
+    { productId: 'p45', quantity: 26, moq: 1 },
+  ], [product]).map((line) => line.quantity), [46]);
+  assertThrowsMatching(() => validateOrderLineItems([{ productId: 'missing', quantity: 45 }], [product]), 400, /unavailable/);
+  assertThrowsMatching(() => validateOrderLineItems([{ productId: 'p45', quantity: 101 }], [product]), 400, /Insufficient stock/);
+  assertThrowsMatching(() => validateOrderLineItems([{ productId: 'p45', quantity: 1.5 }], [product]), 400, /positive whole number/);
+});
+
+test('multiple product quantities are validated independently and duplicate lines are combined', () => {
+  const products = [
+    { _id: 'p45', name: 'Oil', unit: 'litre', moq: 45, stockQty: 100, isActive: true },
+    { _id: 'p10', name: 'Rice', unit: 'kg', moq: 10, stockQty: 100, isActive: true },
+  ];
+  assertThrowsMatching(() => validateOrderLineItems([
+    { productId: 'p45', quantity: 46 },
+    { productId: 'p10', quantity: 9 },
+  ], products), 400, /\(MOQ\) of 10 kg/);
+  const lines = validateOrderLineItems([
+    { productId: 'p45', quantity: 20 }, { productId: 'p45', quantity: 26 },
+    { productId: 'p10', quantity: 10 },
+  ], products);
+  assert.deepEqual(lines.map((line) => [line.product._id, line.quantity]), [['p45', 46], ['p10', 10]]);
+  assertThrowsMatching(() => validateOrderLineItems([
+    { productId: 'p45', quantity: Number.MAX_SAFE_INTEGER }, { productId: 'p45', quantity: 1 },
+  ], products), 400, /supported limit/);
 });
 
 test('dashboard excludes unpaid, expired, cancelled and inactive buyers', () => {

@@ -1,33 +1,7 @@
-const nodemailer = require('nodemailer');
 const twilio = require('twilio');
+const { sendEmail } = require('./emailService');
 
 const isPlaceholder = (val) => !val || val.includes('PLACEHOLDER') || val.includes('example.com');
-
-// ============================================================
-// Email Transport (Nodemailer SMTP — configured via .env)
-// ============================================================
-let mailTransporter = null;
-function getMailTransporter() {
-  if (
-    isPlaceholder(process.env.SMTP_HOST) ||
-    isPlaceholder(process.env.SMTP_USER) ||
-    isPlaceholder(process.env.SMTP_PASS)
-  ) {
-    return null;
-  }
-  if (!mailTransporter) {
-    mailTransporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT || 587),
-      secure: process.env.SMTP_SECURE === 'true',
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
-      },
-    });
-  }
-  return mailTransporter;
-}
 
 // ============================================================
 // SMS Client (Twilio — configured via .env; WhatsApp excluded)
@@ -45,27 +19,6 @@ function getTwilioClient() {
     twilioClient = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
   }
   return twilioClient;
-}
-
-async function sendEmail({ to, subject, html, text }) {
-  const transporter = getMailTransporter();
-  if (!transporter) {
-    console.log(`[Email Placeholder] To: ${to} | Subject: ${subject}`);
-    return { queued: false, placeholder: true };
-  }
-  try {
-    const info = await transporter.sendMail({
-      from: process.env.SMTP_FROM || process.env.SMTP_USER,
-      to,
-      subject,
-      text,
-      html,
-    });
-    return { queued: true, messageId: info.messageId };
-  } catch (err) {
-    console.error('[Email Error]', err.message);
-    return { queued: false, error: err.message };
-  }
 }
 
 async function sendSms({ to, body }) {
@@ -93,8 +46,14 @@ async function notifyOrderEvent({ user, order, eventType, extraNote = '' }) {
   const totalStr = `₹${order.grandTotal.toLocaleString('en-IN')}`;
   const advStr = `₹${order.advancePayment.amount.toLocaleString('en-IN')}`;
   const balStr = `₹${order.balancePayment.amount.toLocaleString('en-IN')}`;
-  const advancePercent = Number(order.advancePayment.percent ?? 40);
-  const balancePercent = Number(order.balancePayment.percent ?? (100 - advancePercent));
+  const fallbackAdvancePercent = order.grandTotal > 0
+    ? Math.round((Number(order.advancePayment.amount || 0) / Number(order.grandTotal)) * 100)
+    : 30;
+  const advancePercent = Number(order.advancePayment.percent ?? fallbackAdvancePercent);
+  const fallbackBalancePercent = order.grandTotal > 0
+    ? Math.round((Number(order.balancePayment.amount || 0) / Number(order.grandTotal)) * 100)
+    : 70;
+  const balancePercent = Number(order.balancePayment.percent ?? fallbackBalancePercent);
 
   const templates = {
     ADVANCE_PAID: {

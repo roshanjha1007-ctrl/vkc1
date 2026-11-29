@@ -83,25 +83,32 @@ const productSchema = z.object({
   description: z.string().max(2000).optional().default(''),
   unit: z.enum(['kg', 'litre']).default('kg'),
   packSize: z.string().min(2).max(80),
-  moq: z.number().int().min(1),
-  quantityIncrement: z.number().int().min(1).optional(),
+  moq: z.number().int().min(1).refine(Number.isSafeInteger, 'MOQ must be a safe whole number.'),
   basePrice: z.number().positive(),
   priceSlabs: z
     .array(
       z.object({
-        minQty: z.number().int().min(1),
-        maxQty: z.number().int().min(1).nullable().optional(),
+        minQty: z.number().int().min(1).refine(Number.isSafeInteger, 'Slab quantity must be a safe whole number.'),
+        maxQty: z.number().int().min(1).refine(Number.isSafeInteger, 'Slab quantity must be a safe whole number.').nullable().optional(),
         price: z.number().positive(),
       })
     )
     .min(1),
   hsnCode: z.string().min(4).max(12),
   gstRate: z.number().min(0).max(28),
-  stockQty: z.number().int().min(0),
+  stockQty: z.number().int().min(0).refine(Number.isSafeInteger, 'Stock must be a safe whole number.'),
   supplierName: z.string().min(2).max(150),
   supplierLocation: z.string().min(2).max(100),
   supplierState: z.string().min(2).max(80),
   supplierType: z.enum(['Manufacturer', 'Wholesaler', 'Distributor']).default('Manufacturer'),
+  images: z.array(z.union([
+    z.string().min(1).max(2048),
+    z.object({ url: z.string().min(1).max(2048).optional(), src: z.string().min(1).max(2048).optional(), alt: z.string().max(300).optional() })
+      .passthrough()
+      .refine((image) => Boolean(image.url || image.src), 'Each product image needs a URL or source.'),
+  ])).max(10).optional(),
+  imageUrl: z.string().max(2048).optional(),
+  image: z.string().max(2048).optional(),
   verifiedSupplier: z.boolean().optional().default(true),
   isFeatured: z.boolean().optional().default(false),
   isActive: z.boolean().optional().default(true),

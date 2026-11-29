@@ -1,30 +1,40 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { useCart, resolveClientSlabPrice, quantityIncrement, normalizeCartQuantity } from '../context/CartContext';
+import { useCart, resolveClientSlabPrice } from '../context/CartContext';
 import CategoryImage from '../components/CategoryImage';
+import { getQuantityValidationError } from '../utils/quantityValidation';
+import { createSingleFlight } from '../utils/cartAdd';
 
 export default function ProductDetail() {
   const { slug } = useParams();
   const { user } = useAuth();
   const { addToCart } = useCart();
-  const navigate = useNavigate();
 
   const [product, setProduct] = useState(null);
   const [reviews, setReviews] = useState([]);
-  const [qty, setQty] = useState(100);
+  const [qty, setQty] = useState('1');
+  const [advancePercent, setAdvancePercent] = useState(30);
   const [tab, setTab] = useState('reviews');
   const [reviewForm, setReviewForm] = useState({ rating: 5, title: '', comment: '' });
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [quantityActionError, setQuantityActionError] = useState('');
+  const [addPending, setAddPending] = useState(false);
+  const [addSucceeded, setAddSucceeded] = useState(false);
+  const addAction = useRef(null);
+  const addFeedbackTimer = useRef(null);
+  if (!addAction.current) addAction.current = createSingleFlight();
+
+  useEffect(() => () => clearTimeout(addFeedbackTimer.current), []);
 
   const loadProduct = async () => {
     try {
       const { data } = await api.get(`/products/${slug}`);
       setProduct(data.product);
       setReviews(data.reviews || []);
-      setQty(normalizeCartQuantity(data.product, data.product.moq));
+      setQty('1');
     } catch {
       setErr('Product not found.');
     }
@@ -32,6 +42,12 @@ export default function ProductDetail() {
 
   useEffect(() => {
     loadProduct();
+    api.get('/products/settings/public')
+      .then(({ data }) => {
+        const configuredAdvance = Number(data.advancePercent);
+        if (Number.isFinite(configuredAdvance) && configuredAdvance >= 5 && configuredAdvance <= 100) setAdvancePercent(configuredAdvance);
+      })
+      .catch(() => setAdvancePercent(30));
   }, [slug]);
 
   if (err) {
@@ -50,12 +66,15 @@ export default function ProductDetail() {
   }
 
   const activePrice = resolveClientSlabPrice(product, qty);
-  const priceValid = Number.isFinite(activePrice);
-  const quantityStep = quantityIncrement(product);
-  const lineSubtotal = priceValid ? Math.round(activePrice * qty * 100) / 100 : 0;
+  const priceValid = Number.isFinite(activePrice) && activePrice > 0;
+  const numericQuantity = Number(qty);
+  const quantityError = getQuantityValidationError(product, qty);
+  const lineSubtotal = priceValid && Number.isSafeInteger(numericQuantity)
+    ? Math.round(activePrice * numericQuantity * 100) / 100
+    : 0;
   const estGst = Math.round(((lineSubtotal * product.gstRate) / 100) * 100) / 100;
   const estTotal = Math.round((lineSubtotal + estGst) * 100) / 100;
-  const estAdvance = Math.round(estTotal * 0.4 * 100) / 100;
+  const estAdvance = Math.round(estTotal * (advancePercent / 100) * 100) / 100;
   const estBalance = Math.round((estTotal - estAdvance) * 100) / 100;
 
   const submitReview = async (e) => {
@@ -143,53 +162,100 @@ export default function ProductDetail() {
                 <button
                   type="button"
                   className="btn btn-sm"
-                  onClick={() => setQty((q) => normalizeCartQuantity(product, q - quantityStep))}
+                  aria-label="Decrease quantity by one"
+                  onClick={() => {
+                    const current = Number.isSafeInteger(numericQuantity) ? numericQuantity : 1;
+                    setQty(String(Math.max(1, current - 1)));
+                    setQuantityActionError('');
+                  }}
                 >
-                  − {quantityStep}
+                  −
                 </button>
                 <input
                   type="number"
                   className="input"
                   style={{ width: 110, textAlign: 'center', fontWeight: 800 }}
-                  min={product.moq}
+                  min="1"
                   max={product.stockQty}
-                  step={quantityStep}
+                  step="1"
                   value={qty}
-                  onChange={(e) => setQty(normalizeCartQuantity(product, Number(e.target.value)))}
+                  onChange={(e) => {
+                    setQty(e.target.value);
+                    setQuantityActionError('');
+                  }}
                 />
                 <button
                   type="button"
                   className="btn btn-sm"
-                  onClick={() => setQty((q) => normalizeCartQuantity(product, q + quantityStep))}
+                  aria-label="Increase quantity by one"
+                  onClick={() => {
+                    const current = Number.isSafeInteger(numericQuantity) ? numericQuantity : 0;
+                    setQty(String(Math.min(Number(product.stockQty), current + 1)));
+                    setQuantityActionError('');
+                  }}
                 >
-                  + {quantityStep}
+                  +
                 </button>
               </div>
+              {(quantityError || quantityActionError) && (
+                <div className="quantity-inline-error" role="alert">{quantityActionError || quantityError}</div>
+              )}
             </div>
           </div>
 
           <div className="flex mt-2" style={{ flexWrap: 'wrap' }}>
             <button
               type="button"
-              className="btn btn-navy"
-              disabled={Number(product.stockQty) < Number(product.moq) || !priceValid}
+              className="btn btn-navy add-cart-feedback-button"
+              disabled={Number(product.stockQty) < Number(product.moq) || !priceValid || addPending}
               onClick={() => {
-                addToCart(product, qty);
-                navigate('/cart');
+                if (quantityError) {
+                  setQuantityActionError(quantityError);
+                  return;
+                }
+                setAddPending(true);
+                addAction.current.run(async () => {
+                  await new Promise((resolve) => window.setTimeout(resolve, 0));
+                  const result = addToCart(product, qty);
+                  setAddPending(false);
+                  if (result?.error) {
+                    setAddSucceeded(false);
+                    setQuantityActionError(result.error);
+                    return;
+                  }
+                  setQuantityActionError('');
+                  setAddSucceeded(true);
+                  clearTimeout(addFeedbackTimer.current);
+                  addFeedbackTimer.current = setTimeout(() => setAddSucceeded(false), 1600);
+                }).catch(() => {
+                  setAddPending(false);
+                  setAddSucceeded(false);
+                  setQuantityActionError('Could not add this product. Please try again.');
+                });
               }}
             >
-              {Number(product.stockQty) < Number(product.moq) ? 'Out of Stock' : !priceValid ? 'Contact us for pricing' : `Add to Cart — ₹${lineSubtotal.toLocaleString('en-IN')} + GST`}
+              {addPending
+                ? 'Adding…'
+                : addSucceeded
+                ? 'Added ✓'
+                : Number(product.stockQty) < Number(product.moq)
+                ? 'Out of Stock'
+                : !priceValid
+                ? 'Contact us for pricing'
+                : quantityError
+                ? 'Check quantity and MOQ'
+                : `Add to Cart — ₹${lineSubtotal.toLocaleString('en-IN')} + GST`}
             </button>
           </div>
 
-          {/* 40/60 Payment Plan Callout */}
+          {/* Configured advance/balance payment plan */}
           <div className="split-now mt-2">
             <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--org-d)', letterSpacing: 1 }}>
-              BULKSETU 40 / 60 PAYMENT PLAN
+              BULKSETU {advancePercent} / {100 - advancePercent} PAYMENT PLAN
             </div>
             <p style={{ fontSize: 13, marginTop: 4 }}>
-              Pay <b>40% advance (₹{estAdvance.toLocaleString('en-IN')})</b> upfront via Razorpay to submit your order request to Admin. Once Admin approves, the remaining{' '}
-              <b>60% (₹{estBalance.toLocaleString('en-IN')})</b> unlocks so you can pay before or after delivery.
+              Pay <b>{advancePercent}% advance (₹{estAdvance.toLocaleString('en-IN')})</b> upfront via Razorpay to submit your order request to Admin. Once Admin approves, the remaining{' '}
+              <b>{100 - advancePercent}% (₹{estBalance.toLocaleString('en-IN')})</b> unlocks so you can pay before or after delivery.
             </p>
           </div>
         </div>

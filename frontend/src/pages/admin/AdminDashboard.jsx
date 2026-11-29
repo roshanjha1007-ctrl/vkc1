@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/client';
-import { quantityIncrement } from '../../context/CartContext';
 
 const CATEGORIES = [
   'Rice & Grains',
@@ -20,7 +19,6 @@ const EMPTY_PRODUCT = {
   unit: 'kg',
   packSize: '50 kg bag',
   moq: 100,
-  quantityIncrement: 50,
   basePrice: 100,
   priceSlabs: [
     { minQty: 100, maxQty: 499, price: 100 },
@@ -165,7 +163,6 @@ export default function AdminDashboard() {
     setIsNewProduct(false);
     setEditingProduct({
       ...prod,
-      quantityIncrement: quantityIncrement(prod),
       priceSlabs: prod.priceSlabs.map((s) => ({ ...s })),
     });
   };
@@ -181,7 +178,6 @@ export default function AdminDashboard() {
     const payload = {
       ...editingProduct,
       moq: Number(editingProduct.moq),
-      quantityIncrement: Number(editingProduct.quantityIncrement || 1),
       basePrice: Number(editingProduct.basePrice),
       gstRate: Number(editingProduct.gstRate),
       stockQty: Number(editingProduct.stockQty),
@@ -617,7 +613,7 @@ export default function AdminDashboard() {
               />
             </div>
             <div>
-              <label className="label">Upfront Advance % (Default 40)</label>
+              <label className="label">Upfront Advance % (Default 30)</label>
               <input
                 type="number"
                 className="input"
@@ -797,17 +793,6 @@ export default function AdminDashboard() {
                     required
                     value={editingProduct.moq}
                     onChange={(e) => setEditingProduct({ ...editingProduct, moq: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="label">Order Increment ({editingProduct.unit})</label>
-                  <input
-                    type="number"
-                    className="input"
-                    min="1"
-                    required
-                    value={editingProduct.quantityIncrement || 1}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, quantityIncrement: e.target.value })}
                   />
                 </div>
                 <div>

@@ -85,14 +85,8 @@ function defaults(name, data) {
     base.lockUntil = null;
   }
   if (name === 'Product') {
-    const pack = String(data.packSize || '').match(/^\s*(\d+(?:\.\d+)?)\s*(kg|kgs|l|litre|litres)?\b/i);
-    const packUnit = pack?.[2]?.toLowerCase();
-    const productUnit = String(data.unit || 'kg').toLowerCase();
-    const packIncrement = pack && (!packUnit || (productUnit === 'kg' && ['kg', 'kgs'].includes(packUnit)) || (productUnit === 'litre' && ['l', 'litre', 'litres'].includes(packUnit)))
-      ? Number(pack[1])
-      : 1;
     Object.assign(base, {
-      description: '', unit: 'kg', moq: 100, quantityIncrement: Number.isInteger(data.quantityIncrement) && data.quantityIncrement > 0 ? data.quantityIncrement : Number.isInteger(packIncrement) && packIncrement > 0 ? packIncrement : 1,
+      description: '', unit: 'kg', moq: 100,
       priceSlabs: [], gstRate: 5, stockQty: 5000, reservedQty: 0,
       supplierType: 'Manufacturer', verifiedSupplier: true, images: [],
       specs: { grade: 'Commercial Wholesale Grade', shelfLife: '12 months', origin: 'India', packaging: 'Food-grade bulk pack' },
@@ -106,7 +100,7 @@ function defaults(name, data) {
       singletonKey: 'GLOBAL_SETTINGS', businessName: 'BulkSetu Technologies Pvt. Ltd.',
       gstin: '27AAACB1234F1Z5', address: 'Plot 42, APMC Wholesale Market, Vashi, Navi Mumbai - 400703',
       state: 'Maharashtra', supportEmail: 'support@bulksetu.in', supportPhone: '+91 98000 00000',
-      advancePercent: 40, paymentSplitVersion: 2, freeDeliveryThreshold: 50000, standardDeliveryFee: 1200,
+      advancePercent: 30, paymentSplitVersion: 3, freeDeliveryThreshold: 50000, standardDeliveryFee: 1200,
       expressDeliveryFee: 2400, invoicePrefix: 'BS/26/',
     });
   }

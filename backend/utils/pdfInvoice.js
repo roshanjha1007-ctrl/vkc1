@@ -121,8 +121,8 @@ function streamGstInvoicePdf(order, res) {
   y += 14;
   doc.rect(40, y, 515, 76).strokeColor('#C9C9C3').lineWidth(1).stroke();
   doc.font('Helvetica-Bold').fontSize(9).fillColor('#1E4C9A').text('PAYMENT SETTLEMENT LEDGER', 52, y + 10);
-  const advancePercent = Number(order.advancePayment.percent ?? 40);
-  const balancePercent = Number(order.balancePayment.percent ?? (100 - advancePercent));
+  const advancePercent = Number(order.advancePayment.percent ?? (order.grandTotal > 0 ? Math.round((order.advancePayment.amount / order.grandTotal) * 100) : 30));
+  const balancePercent = Number(order.balancePayment.percent ?? (order.grandTotal > 0 ? Math.round((order.balancePayment.amount / order.grandTotal) * 100) : 70));
   doc.font('Helvetica').fontSize(8.5).fillColor('#222222');
   doc.text(
     `${advancePercent}% Advance (${order.advancePayment.status}): ${fmt(order.advancePayment.amount)}  |  Ref: ${order.advancePayment.razorpayPaymentId || 'Pending'}`,

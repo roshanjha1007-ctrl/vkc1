@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import RazorpayModal from '../components/RazorpayModal';
 import CategoryImage from '../components/CategoryImage';
+import { getCartQuantityErrors } from '../utils/quantityValidation';
 
 const INDIAN_STATES = [
   'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat',
@@ -41,6 +42,7 @@ export default function Checkout() {
   const [error, setError] = useState('');
   const [previewError, setPreviewError] = useState('');
   const [busy, setBusy] = useState(false);
+  const quantityErrors = getCartQuantityErrors(items);
 
   const [pendingOrder, setPendingOrder] = useState(null);
   const [rzpData, setRzpData] = useState(null);
@@ -51,9 +53,10 @@ export default function Checkout() {
     if (items.length === 0) return;
     setPreview(null);
     setPreviewError('');
+    if (quantityErrors.length) return;
     api
       .post('/orders/preview', {
-        items: items.map((i) => ({ productId: i.product._id, quantity: i.quantity })),
+        items: items.map((i) => ({ productId: i.product._id, quantity: Number(i.quantity) })),
         buyerState: address.state,
         deliverySpeed,
       })
@@ -62,7 +65,7 @@ export default function Checkout() {
         setSellerState(r.data.sellerState);
       })
       .catch((e) => setPreviewError(e.response?.data?.error || 'Could not validate current stock and pricing.'));
-  }, [items, address.state, deliverySpeed]);
+  }, [items, address.state, deliverySpeed, quantityErrors.length]);
 
   if (items.length === 0 && !pendingOrder) {
     return (
@@ -74,11 +77,15 @@ export default function Checkout() {
 
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
+    if (quantityErrors.length) {
+      setError(quantityErrors.map((item) => `${item.productName}: ${item.message}`).join(' '));
+      return;
+    }
     setError('');
     setBusy(true);
     try {
       const payload = {
-        items: items.map((i) => ({ productId: i.product._id, quantity: i.quantity })),
+        items: items.map((i) => ({ productId: i.product._id, quantity: Number(i.quantity) })),
         shippingAddress: address,
         deliverySpeed,
         poNumber,
@@ -122,8 +129,16 @@ export default function Checkout() {
   return (
     <div className="container mt-3">
       <h1 className="dk mb-2" style={{ fontSize: 22, fontWeight: 900 }}>
-        Checkout — Delivery, GST &amp; 40/60 Payment Split
+        Checkout — Delivery, GST &amp; Payment Split
       </h1>
+      {quantityErrors.length > 0 && (
+        <div className="alert alert-err" role="alert">
+          <b>Update these quantities before checkout:</b>
+          <ul className="quantity-error-list">
+            {quantityErrors.map((item) => <li key={item.productId}>{item.productName}: {item.message}</li>)}
+          </ul>
+        </div>
+      )}
       {error && <div className="alert alert-err">{error}</div>}
       {previewError && <div className="alert alert-err" role="alert">{previewError}</div>}
 
@@ -296,7 +311,7 @@ export default function Checkout() {
           </div>
         </div>
 
-        {/* Right Summary & 40/60 Split */}
+        {/* Right Summary & payment split */}
         <aside className="panel summary-col" style={{ width: 380, flexShrink: 0 }}>
           <h3 className="dk mb-2" style={{ fontSize: 16, fontWeight: 900 }}>
             GST &amp; Payment Split Summary
@@ -386,7 +401,7 @@ export default function Checkout() {
                 </div>
               </div>
 
-              <button type="submit" className="btn btn-org btn-block mt-2" disabled={busy || Boolean(pendingOrder)}>
+              <button type="submit" className="btn btn-org btn-block mt-2" disabled={busy || Boolean(pendingOrder) || quantityErrors.length > 0}>
                 {busy
                   ? 'Creating Razorpay Order...'
                   : `Pay ₹${preview.advanceAmount.toLocaleString('en-IN')} (${preview.advancePercent}%) & Place Request`}
@@ -404,7 +419,7 @@ export default function Checkout() {
 
       <RazorpayModal
         open={Boolean(rzpData && pendingOrder)}
-        title={`${pendingOrder?.advancePayment?.percent ?? 40}% Advance Payment`}
+        title={`${pendingOrder?.advancePayment?.percent ?? 30}% Advance Payment`}
         subtitle={`Order ${pendingOrder?.orderNumber || ''} · ${address.businessName}`}
         amountInr={pendingOrder?.advancePayment?.amount}
         orderTotalInr={pendingOrder?.grandTotal}

@@ -17,21 +17,13 @@ const productImages = {
 };
 
 export function getProductImage(product) {
-  if (productImages[product?.slug]) return productImages[product.slug];
-  if (product?.category) return getCategoryImage(product.category);
-
-  const skuCategory = {
-    'BS-ATTA': 'Flour & Besan', 'BS-BESN': 'Flour & Besan', 'BS-MAID': 'Flour & Besan',
-    'BS-BASM': 'Rice & Grains', 'BS-NBSM': 'Rice & Grains',
-    'BS-ARHR': 'Pulses & Dal', 'BS-URAD': 'Pulses & Dal', 'BS-RAJM': 'Pulses & Dal',
-    'BS-CHNA': 'Pulses & Dal', 'BS-MONG': 'Pulses & Dal',
-    'BS-MSTO': 'Edible Oils & Ghee', 'BS-SOYO': 'Edible Oils & Ghee', 'BS-SNFO': 'Edible Oils & Ghee',
-    'BS-GHEE': 'Edible Oils & Ghee', 'BS-SUGR': 'Sugar & Salt', 'BS-SALT': 'Sugar & Salt',
-    'BS-TURM': 'Spices & Masala', 'BS-CHIL': 'Spices & Masala', 'BS-GRAM': 'Spices & Masala',
-    'BS-JEER': 'Spices & Masala',
-  };
-  const prefix = product?.sku?.split('-').slice(0, 2).join('-');
-  if (product?.sku === 'BS-GHEE-09') return productImages['desi-ghee'];
-  if (product?.sku === 'BS-SALT-15') return productImages['salt-iodised'];
-  return getCategoryImage(skuCategory[prefix]);
+  const assignedImages = Array.isArray(product?.images) ? product.images : [];
+  const assignedImage = assignedImages
+    .map((image) => (typeof image === 'string' ? image : image?.url || image?.src))
+    .find((url) => typeof url === 'string' && url.trim());
+  if (assignedImage) return assignedImage.trim();
+  for (const legacyImage of [product?.imageUrl, product?.image]) {
+    if (typeof legacyImage === 'string' && legacyImage.trim()) return legacyImage.trim();
+  }
+  return productImages[product?.slug] || null;
 }

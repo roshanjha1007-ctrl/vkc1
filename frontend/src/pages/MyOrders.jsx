@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { getOrderSplitPercentages } from '../utils/paymentSplit';
 import RazorpayModal from '../components/RazorpayModal';
 import CategoryImage from '../components/CategoryImage';
 
@@ -148,7 +149,8 @@ export default function MyOrders() {
         <div className="panel">No orders in this category yet.</div>
       ) : (
         filtered.map((o) => {
-          const canPay90 =
+          const { balancePercent } = getOrderSplitPercentages(o);
+          const canPayBalance =
             o.balancePayment.unlocked &&
             Number(o.balancePayment.amount) > 0 &&
             o.balancePayment.status !== 'PAID' &&
@@ -212,11 +214,11 @@ export default function MyOrders() {
                   </span>
                 ) : o.balancePayment.unlocked ? (
                   <span className="chip chip-org">
-                    {o.balancePayment.percent ?? 60}% · ₹{o.balancePayment.amount.toLocaleString('en-IN')} — UNLOCKED (Pay before or after delivery)
+                    {balancePercent}% · ₹{o.balancePayment.amount.toLocaleString('en-IN')} — UNLOCKED (Pay before or after delivery)
                   </span>
                 ) : (
                   <span className="chip">
-                    {o.balancePayment.percent ?? 60}% · ₹{o.balancePayment.amount.toLocaleString('en-IN')} — LOCKED (Awaiting Admin approval)
+                    {balancePercent}% · ₹{o.balancePayment.amount.toLocaleString('en-IN')} — LOCKED (Awaiting Admin approval)
                   </span>
                 )}
               </div>
@@ -225,13 +227,13 @@ export default function MyOrders() {
               <div className="flex mt-2" style={{ flexWrap: 'wrap' }}>
                 {canPayAdvance && <button type="button" className="btn btn-org btn-sm" onClick={() => startAdvancePayment(o)}>Resume Advance Payment — ₹{o.advancePayment.amount.toLocaleString('en-IN')}</button>}
                 {reservationExpired && <span className="chip">Reservation expired · payment cannot be resumed</span>}
-                {canPay90 && (
+                {canPayBalance && (
                   <button
                     type="button"
                     className="btn btn-org btn-sm"
                     onClick={() => startBalancePayment(o)}
                   >
-                    Pay {o.balancePayment.percent ?? 60}% Balance — ₹{o.balancePayment.amount.toLocaleString('en-IN')}
+                    Pay {balancePercent}% Balance — ₹{o.balancePayment.amount.toLocaleString('en-IN')}
                   </button>
                 )}
                 <Link to={`/invoice/${o._id}`} className="btn btn-sm">

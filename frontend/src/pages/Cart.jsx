@@ -2,16 +2,23 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../api/client';
 import CategoryImage from '../components/CategoryImage';
-import { useCart, resolveClientSlabPrice, quantityIncrement } from '../context/CartContext';
+import { useCart, resolveClientSlabPrice } from '../context/CartContext';
+import { getCartQuantityErrors, getQuantityValidationError } from '../utils/quantityValidation';
 
 export default function Cart() {
   const { items, updateQty, removeFromCart } = useCart();
   const navigate = useNavigate();
   const [preview, setPreview] = useState(null);
   const [previewError, setPreviewError] = useState('');
+  const quantityErrors = getCartQuantityErrors(items);
 
   useEffect(() => {
     if (items.length === 0) {
+      setPreview(null);
+      setPreviewError('');
+      return;
+    }
+    if (quantityErrors.length) {
       setPreview(null);
       setPreviewError('');
       return;
@@ -20,13 +27,13 @@ export default function Cart() {
     setPreviewError('');
     api
       .post('/orders/preview', {
-        items: items.map((i) => ({ productId: i.product._id, quantity: i.quantity })),
+        items: items.map((i) => ({ productId: i.product._id, quantity: Number(i.quantity) })),
         buyerState: 'Maharashtra',
         deliverySpeed: 'standard',
       })
       .then((r) => setPreview(r.data.summary))
       .catch((e) => setPreviewError(e.response?.data?.error || 'Could not validate current stock and pricing.'));
-  }, [items]);
+  }, [items, quantityErrors.length]);
 
   if (items.length === 0) {
     return (
@@ -60,7 +67,7 @@ export default function Cart() {
               <thead>
                 <tr>
                   <th>Product</th>
-                  <th>Quantity (MOQ)</th>
+                  <th>Quantity</th>
                   <th>Slab Rate</th>
                   <th>GST</th>
                   <th style={{ textAlign: 'right' }}>Taxable Amt</th>
@@ -69,9 +76,11 @@ export default function Cart() {
               </thead>
               <tbody>
                 {items.map(({ product, quantity }) => {
-                  const step = quantityIncrement(product);
                   const rate = resolveClientSlabPrice(product, quantity);
-                  const line = Number.isFinite(rate) ? Math.round(rate * quantity * 100) / 100 : 0;
+                  const quantityNumber = Number(quantity);
+                  const validQuantity = Number.isSafeInteger(quantityNumber) && quantityNumber > 0;
+                  const line = Number.isFinite(rate) && validQuantity ? Math.round(rate * quantityNumber * 100) / 100 : 0;
+                  const quantityError = getQuantityValidationError(product, quantity);
                   return (
                     <tr key={product._id}>
                       <td>
@@ -92,7 +101,8 @@ export default function Cart() {
                           <button
                             type="button"
                             className="btn btn-sm"
-                            onClick={() => updateQty(product._id, quantity - step)}
+                            aria-label={`Decrease ${product.name} quantity`}
+                            onClick={() => updateQty(product._id, String(Math.max(1, (validQuantity ? quantityNumber : 1) - 1)))}
                           >
                             −
                           </button>
@@ -100,26 +110,35 @@ export default function Cart() {
                             type="number"
                             className="input"
                             style={{ width: 82, textAlign: 'center' }}
-                            min={product.moq}
-                            step={step}
-                            value={quantity}
-                            onChange={(e) => updateQty(product._id, Number(e.target.value))}
+                            min="1"
+                            max={product.stockQty}
+                            step="1"
+                            value={quantity ?? ''}
+                            aria-invalid={Boolean(quantityError)}
+                            aria-describedby={quantityError ? `quantity-error-${product._id}` : undefined}
+                            onChange={(e) => updateQty(product._id, e.target.value)}
                           />
                           <button
                             type="button"
                             className="btn btn-sm"
-                            onClick={() => updateQty(product._id, quantity + step)}
+                            aria-label={`Increase ${product.name} quantity`}
+                            onClick={() => updateQty(product._id, String(Math.min(Number(product.stockQty), (validQuantity ? quantityNumber : 0) + 1)))}
                           >
                             +
                           </button>
                         </div>
+                        {quantityError && (
+                          <div id={`quantity-error-${product._id}`} className="quantity-inline-error" role="alert">
+                            {quantityError}
+                          </div>
+                        )}
                       </td>
                       <td>
                         <b>{Number.isFinite(rate) ? `₹${rate}` : 'Unavailable'}</b>/{product.unit}
                       </td>
                       <td>{product.gstRate}%</td>
                       <td style={{ textAlign: 'right', fontWeight: 800 }} className="dk">
-                        ₹{line.toLocaleString('en-IN')}
+                        {validQuantity ? `₹${line.toLocaleString('en-IN')}` : '—'}
                       </td>
                       <td>
                         <button
@@ -137,7 +156,9 @@ export default function Cart() {
             </table>
           </div>
           <div className="between mt-2">
-            <span className="chip chip-ok">✓ All items meet MOQ</span>
+            {quantityErrors.length
+              ? <span className="chip chip-org">Fix {quantityErrors.length} quantity issue{quantityErrors.length === 1 ? '' : 's'} to continue</span>
+              : <span className="chip chip-ok">✓ All items meet MOQ</span>}
             <Link to="/products" style={{ color: 'var(--navy)', fontWeight: 700, fontSize: 13 }}>
               + Add more staples
             </Link>
@@ -149,7 +170,11 @@ export default function Cart() {
           <h3 className="dk mb-2" style={{ fontSize: 16, fontWeight: 900 }}>
             Order Summary
           </h3>
-          {preview ? (
+          {quantityErrors.length ? (
+            <div className="alert alert-err" role="alert">
+              Fix the highlighted quantities before proceeding to checkout.
+            </div>
+          ) : preview ? (
             <>
               <div className="between mb-2">
                 <span>Taxable Subtotal</span>
@@ -209,13 +234,14 @@ export default function Cart() {
               <button
                 type="button"
                 className="btn btn-org btn-block mt-2"
+                disabled={quantityErrors.length > 0}
                 onClick={() => navigate('/checkout')}
               >
                 Proceed to Checkout — Pay ₹{preview.advanceAmount.toLocaleString('en-IN')}
               </button>
             </>
           ) : (
-            <p className="mut">Calculating bulk slabs &amp; GST...</p>
+            <p className="mut">{previewError || 'Calculating bulk slabs &amp; GST...'}</p>
           )}
         </aside>
       </div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api from '../api/client';
+import { getOrderSplitPercentages } from '../utils/paymentSplit';
 
 export default function InvoicePage() {
   const { id } = useParams();
@@ -21,8 +22,7 @@ export default function InvoicePage() {
   }
 
   const isPaidFull = order.paymentStatus === 'PAID_IN_FULL';
-  const advancePercent = Number(order.advancePayment.percent ?? (order.grandTotal ? order.advancePayment.amount / order.grandTotal * 100 : 40));
-  const balancePercent = Number(order.balancePayment.percent ?? (100 - advancePercent));
+  const { advancePercent, balancePercent } = getOrderSplitPercentages(order);
 
   return (
     <div className="container mt-3" style={{ maxWidth: 920 }}>
