@@ -35,6 +35,40 @@ test('40/60 default split and 100 percent advance create consistent payment tota
   assert.equal(normal.advanceAmount + normal.balanceAmount, normal.grandTotal);
 });
 
+test('PostgreSQL prefer mode permits TLS without a CA; other modes verify certificates', async () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const crypto = require('crypto');
+  const originalUrl = process.env.DATABASE_URL;
+  const originalCa = process.env.DATABASE_SSL_CA_FILE;
+  const caPath = path.join(os.tmpdir(), `bulksetu-ca-${crypto.randomBytes(6).toString('hex')}.pem`);
+  fs.writeFileSync(caPath, 'test CA contents');
+  process.env.DATABASE_URL = 'postgresql://user:pass@127.0.0.1:5432/bulksetu_test?sslmode=prefer';
+  delete process.env.DATABASE_SSL_CA_FILE;
+  const modulePath = require.resolve('../config/db');
+  delete require.cache[modulePath];
+  const database = require('../config/db');
+  try {
+    assert.equal(database.getPoolConfig().ssl.rejectUnauthorized, false);
+    process.env.DATABASE_URL = 'postgresql://user:pass@127.0.0.1:5432/bulksetu_test?sslmode=require';
+    assert.equal(database.getPoolConfig().ssl.rejectUnauthorized, true);
+    process.env.DATABASE_SSL_CA_FILE = caPath;
+    process.env.DATABASE_URL = 'postgresql://user:pass@127.0.0.1:5432/bulksetu_test?sslmode=prefer';
+    const verified = database.getPoolConfig().ssl;
+    assert.equal(verified.rejectUnauthorized, true);
+    assert.equal(verified.ca, 'test CA contents');
+  } finally {
+    await database.pool.end();
+    delete require.cache[modulePath];
+    if (originalUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = originalUrl;
+    if (originalCa === undefined) delete process.env.DATABASE_SSL_CA_FILE;
+    else process.env.DATABASE_SSL_CA_FILE = originalCa;
+    fs.unlinkSync(caPath);
+  }
+});
+
 test('quantity increments follow configured pack size and normalize within stock', () => {
   const product = { moq: 25, stockQty: 150, unit: 'kg', packSize: '25 kg' };
   assert.equal(getQuantityIncrement(product), 25);

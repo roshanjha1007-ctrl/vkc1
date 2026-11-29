@@ -14,7 +14,10 @@ function getPoolConfig() {
 
   let ssl;
   if (sslMode && sslMode !== 'disable') {
-    ssl = { rejectUnauthorized: true };
+    // `prefer` permits an encrypted connection without authenticating a
+    // self-signed server certificate when no CA is supplied. Prefer a CA
+    // whenever available; other TLS modes always verify the server.
+    ssl = { rejectUnauthorized: !(sslMode === 'prefer' && !caFile) };
     if (caFile) {
       try {
         ssl.ca = fs.readFileSync(caFile, 'utf8');
@@ -128,4 +131,4 @@ async function connectDB() {
   }
 }
 
-module.exports = { pool, connectDB };
+module.exports = { pool, connectDB, getPoolConfig };

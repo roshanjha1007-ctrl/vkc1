@@ -20,8 +20,6 @@ services:
         value: "false"
       - key: DATABASE_URL
         sync: false
-      - key: DATABASE_SSL_CA_FILE
-        value: /etc/secrets/database-ca.pem
       - key: JWT_SECRET
         generateValue: true
       - key: RAZORPAY_KEY_ID
