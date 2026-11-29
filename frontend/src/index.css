@@ -118,15 +118,18 @@ button, input, select, textarea { font-family: inherit; }
   border-bottom: 1px dashed var(--line); padding: 10px; text-align: center; overflow: hidden;
 }
 .pcard-thumb > .product-card-photo {
-  position: absolute; inset: 0; opacity: .16; pointer-events: none; transition: opacity .2s ease;
+  position: absolute; z-index: 0; inset: 0; opacity: .78; pointer-events: none;
 }
-.pcard:hover .pcard-thumb > .product-card-photo { opacity: .23; }
-.pcard-thumb > .sku-tag { position: relative; z-index: 1; font-size: 10px; font-weight: 700; color: var(--navy); letter-spacing: .8px; }
+.pcard-thumb::before {
+  content: ''; position: absolute; z-index: 1; inset: 0; background: rgba(255, 255, 255, .38);
+  pointer-events: none;
+}
+.pcard-thumb > .sku-tag { position: relative; z-index: 2; font-size: 10px; font-weight: 700; color: var(--navy); letter-spacing: .8px; }
 .pcard-thumb > .product-card-name {
-  position: relative; z-index: 1; margin-top: 4px; color: var(--dark); font-size: 16px; font-weight: 900;
+  position: relative; z-index: 2; margin-top: 4px; color: var(--dark); font-size: 16px; font-weight: 900;
 }
 .pcard-thumb > .cat-tag {
-  position: relative; z-index: 1; font-size: 11px; color: var(--org-d); font-weight: 700; margin-top: 3px;
+  position: relative; z-index: 2; font-size: 11px; color: var(--org-d); font-weight: 700; margin-top: 3px;
 }
 .pcard-body { padding: 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .pcard-title { font-size: 14px; font-weight: 800; color: var(--dark); }

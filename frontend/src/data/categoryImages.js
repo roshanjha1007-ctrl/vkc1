@@ -18,6 +18,7 @@ const productImages = {
   'rajma-chitra': '/images/products/rajma-chitra.jpg',
   'turmeric-powder': '/images/products/turmeric-powder.jpg',
   'cumin-seeds-jeera': '/images/products/cumin-seeds.jpg',
+  'red-chilli-powder': '/images/products/red-chilli-powder.jpg',
 };
 
 export function getProductImage(product) {

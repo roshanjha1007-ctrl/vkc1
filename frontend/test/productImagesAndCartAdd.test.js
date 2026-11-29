@@ -40,7 +40,7 @@ test('affected catalog products use distinct product photos where sourced and ne
     null,
     '/images/products/turmeric-powder.jpg',
     '/images/products/cumin-seeds.jpg',
-    null,
+    '/images/products/red-chilli-powder.jpg',
   ]);
   const assignedProducts = affected.filter((product) => getProductImage(product));
   assert.equal(new Set(assignedProducts.map(getProductImage)).size, assignedProducts.length);
@@ -66,6 +66,7 @@ test('all catalog seed products avoid generic category images when product image
     else if (product.slug === 'rajma-chitra') assert.equal(image, '/images/products/rajma-chitra.jpg');
     else if (product.slug === 'turmeric-powder') assert.equal(image, '/images/products/turmeric-powder.jpg');
     else if (product.slug === 'cumin-seeds-jeera') assert.equal(image, '/images/products/cumin-seeds.jpg');
+    else if (product.slug === 'red-chilli-powder') assert.equal(image, '/images/products/red-chilli-powder.jpg');
     else assert.equal(image, null, `${product.name} should use the neutral placeholder`);
   }
 });
