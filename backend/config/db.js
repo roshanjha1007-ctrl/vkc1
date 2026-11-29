@@ -1,15 +1,32 @@
 const { Pool } = require('pg');
+const fs = require('fs');
 
 function getPoolConfig() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must be set.');
 
   const url = new URL(process.env.DATABASE_URL);
-  const preferTls = url.searchParams.get('sslmode') === 'prefer';
-  if (preferTls) url.searchParams.delete('sslmode');
+  const sslMode = (url.searchParams.get('sslmode') || '').toLowerCase();
+  const caFile = process.env.DATABASE_SSL_CA_FILE || url.searchParams.get('sslrootcert');
+  // node-postgres gives SSL query parameters precedence over the `ssl` object.
+  // Parse and remove these here so a supplied CA is actually used for validation.
+  url.searchParams.delete('sslmode');
+  url.searchParams.delete('sslrootcert');
+
+  let ssl;
+  if (sslMode && sslMode !== 'disable') {
+    ssl = { rejectUnauthorized: true };
+    if (caFile) {
+      try {
+        ssl.ca = fs.readFileSync(caFile, 'utf8');
+      } catch (err) {
+        throw new Error(`Unable to read PostgreSQL CA certificate file (${caFile}): ${err.message}`);
+      }
+    }
+  }
 
   return {
     connectionString: url.toString(),
-    ...(preferTls ? { ssl: { rejectUnauthorized: true } } : {}),
+    ...(ssl ? { ssl } : {}),
     max: 10,
     connectionTimeoutMillis: 10000,
   };

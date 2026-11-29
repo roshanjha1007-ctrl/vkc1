@@ -121,7 +121,7 @@ export default function Checkout() {
   return (
     <div className="container mt-3">
       <h1 className="dk mb-2" style={{ fontSize: 22, fontWeight: 900 }}>
-        Checkout — Delivery, GST &amp; 10/90 Payment Split
+        Checkout — Delivery, GST &amp; 40/60 Payment Split
       </h1>
       {error && <div className="alert alert-err">{error}</div>}
       {previewError && <div className="alert alert-err" role="alert">{previewError}</div>}
@@ -295,7 +295,7 @@ export default function Checkout() {
           </div>
         </div>
 
-        {/* Right Summary & 10/90 Split */}
+        {/* Right Summary & 40/60 Split */}
         <aside className="panel summary-col" style={{ width: 380, flexShrink: 0 }}>
           <h3 className="dk mb-2" style={{ fontSize: 16, fontWeight: 900 }}>
             GST &amp; Payment Split Summary
@@ -404,7 +404,7 @@ export default function Checkout() {
 
       <RazorpayModal
         open={Boolean(rzpData && pendingOrder)}
-        title="10% Advance Payment"
+        title={`${pendingOrder?.advancePayment?.percent ?? 40}% Advance Payment`}
         subtitle={`Order ${pendingOrder?.orderNumber || ''} · ${address.businessName}`}
         amountInr={pendingOrder?.advancePayment?.amount}
         orderTotalInr={pendingOrder?.grandTotal}

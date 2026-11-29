@@ -138,7 +138,7 @@ export default function Cart() {
           </div>
         </div>
 
-        {/* Summary & 10/90 Preview (No coupons) */}
+        {/* Summary & payment split preview (No coupons) */}
         <aside className="panel summary-col" style={{ width: 350, flexShrink: 0 }}>
           <h3 className="dk mb-2" style={{ fontSize: 16, fontWeight: 900 }}>
             Order Summary

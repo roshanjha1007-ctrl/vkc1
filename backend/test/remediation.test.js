@@ -23,13 +23,15 @@ test('price lookup uses inclusive slab boundaries and rejects invalid legacy gap
   assert.throws(() => resolveSlabPrice({ ...product, priceSlabs: [{ minQty: 10, maxQty: 15, price: 12 }, { minQty: 17, maxQty: null, price: 10 }] }, 16), { statusCode: 409 });
 });
 
-test('100 percent advance creates no balance due and normal advance splits accurately', () => {
+test('40/60 default split and 100 percent advance create consistent payment totals', () => {
   const product = { _id: 'p1', sku: 'SKU', name: 'Bulk Rice', packSize: '10 kg', unit: 'kg', moq: 10, hsnCode: '1006', gstRate: 5, priceSlabs: [{ minQty: 10, maxQty: null, price: 100 }] };
   const baseSettings = { state: 'Maharashtra', freeDeliveryThreshold: 0, standardDeliveryFee: 0, expressDeliveryFee: 0 };
   const full = calculateOrderTotals([{ product, quantity: 10 }], 'Maharashtra', 'standard', { ...baseSettings, advancePercent: 100 });
   assert.equal(full.advanceAmount, full.grandTotal);
   assert.equal(full.balanceAmount, 0);
-  const normal = calculateOrderTotals([{ product, quantity: 10 }], 'Maharashtra', 'standard', { ...baseSettings, advancePercent: 10 });
+  const normal = calculateOrderTotals([{ product, quantity: 10 }], 'Maharashtra', 'standard', baseSettings);
+  assert.equal(normal.advancePercent, 40);
+  assert.equal(normal.balancePercent, 60);
   assert.equal(normal.advanceAmount + normal.balanceAmount, normal.grandTotal);
 });
 

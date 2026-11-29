@@ -43,14 +43,14 @@ export default function OrderConfirmation() {
           ✓
         </div>
         <h1 className="dk" style={{ fontSize: 22, fontWeight: 900 }}>
-          {inventoryReview ? 'Payment Received — Inventory Review Required' : '10% Advance Paid — Order Request Submitted!'}
+          {inventoryReview ? 'Payment Received — Inventory Review Required' : `${order.advancePayment.percent ?? 40}% Advance Paid — Order Request Submitted!`}
         </h1>
         <p className="mut mt-1">
           Order ID <b className="dk">{order.orderNumber}</b>.
           {inventoryReview ? (
             <><br />Your payment was verified, but stock changed before fulfillment. Our team must reconcile this order; do not submit another payment.</>
           ) : (
-            <><br />Our Admin team will review and approve your request to unlock the 90% balance payment.</>
+            <><br />Our Admin team will review and approve your request to unlock the {order.balancePayment.percent ?? 60}% balance payment.</>
           )}
         </p>
 
@@ -64,7 +64,7 @@ export default function OrderConfirmation() {
           }}
         >
           <div className="between" style={{ padding: '12px 16px', borderBottom: '1px dashed var(--line)' }}>
-            <span>10% Advance Paid ({order.advancePayment.method})</span>
+            <span>{order.advancePayment.percent ?? 40}% Advance Paid ({order.advancePayment.method})</span>
             <span>
               <b>₹{order.advancePayment.amount.toLocaleString('en-IN')}</b>{' '}
               <span className="chip chip-ok">PAID ✓</span>

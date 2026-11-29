@@ -106,7 +106,7 @@ function defaults(name, data) {
       singletonKey: 'GLOBAL_SETTINGS', businessName: 'BulkSetu Technologies Pvt. Ltd.',
       gstin: '27AAACB1234F1Z5', address: 'Plot 42, APMC Wholesale Market, Vashi, Navi Mumbai - 400703',
       state: 'Maharashtra', supportEmail: 'support@bulksetu.in', supportPhone: '+91 98000 00000',
-      advancePercent: 10, freeDeliveryThreshold: 50000, standardDeliveryFee: 1200,
+      advancePercent: 40, paymentSplitVersion: 2, freeDeliveryThreshold: 50000, standardDeliveryFee: 1200,
       expressDeliveryFee: 2400, invoicePrefix: 'BS/26/',
     });
   }

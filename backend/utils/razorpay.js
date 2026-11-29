@@ -34,7 +34,7 @@ function getRazorpay() {
 }
 
 /**
- * Create a Razorpay order for either the 10% advance or 90% balance leg.
+ * Create a Razorpay order for either the advance or balance payment leg.
  * Amount in INR is converted to paise (integer).
  */
 async function createRazorpayOrder({ amountInr, receipt, notes = {} }) {

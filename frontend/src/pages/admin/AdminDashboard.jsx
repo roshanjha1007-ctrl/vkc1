@@ -97,7 +97,7 @@ export default function AdminDashboard() {
   const approveAndUnlock = async (orderId) => {
     try {
       await api.post(`/admin/orders/${orderId}/approve-unlock`, {});
-      flash('Order approved & 90% payment unlocked! Buyer notified via Email & SMS.');
+      flash('Order approved & balance payment unlocked! Buyer notified via Email & SMS.');
       loadAll();
     } catch (e) {
       setErr(e.response?.data?.error || 'Action failed.');
@@ -287,7 +287,7 @@ export default function AdminDashboard() {
               ₹{kpis.totalCollected.toLocaleString('en-IN')}
             </div>
             <div className="mut" style={{ fontSize: 11 }}>
-              Pending 90%: ₹{kpis.pendingBalanceReceivable.toLocaleString('en-IN')}
+              Pending balance: ₹{kpis.pendingBalanceReceivable.toLocaleString('en-IN')}
             </div>
           </div>
           <div className="panel">
@@ -312,7 +312,7 @@ export default function AdminDashboard() {
       {/* Navigation Tabs */}
       <div className="flex mb-2" style={{ flexWrap: 'wrap' }}>
         {[
-          ['orders', `Orders & 90% Unlock (${orders.length})`],
+          ['orders', `Orders & Balance Unlock (${orders.length})`],
           ['products', `Products & Price Slabs (${products.length})`],
           ['settings', 'GST & Store Settings'],
           ['users', `Buyers (${users.length})`],
@@ -336,8 +336,8 @@ export default function AdminDashboard() {
               <tr>
                 <th>Order &amp; Buyer</th>
                 <th>Total (incl. GST)</th>
-                <th>10% Advance</th>
-                <th>90% Balance</th>
+                <th>Advance</th>
+                <th>Balance</th>
                 <th>Status</th>
                 <th>Admin Actions</th>
               </tr>
@@ -410,7 +410,7 @@ export default function AdminDashboard() {
                             className="btn btn-org btn-sm"
                             onClick={() => approveAndUnlock(o._id)}
                           >
-                            Approve &amp; Unlock 90%
+                            Approve &amp; Unlock Balance
                           </button>
                         )}
                         {o.status === 'CONFIRMED' && (
@@ -617,7 +617,7 @@ export default function AdminDashboard() {
               />
             </div>
             <div>
-              <label className="label">Upfront Advance % (Default 10)</label>
+              <label className="label">Upfront Advance % (Default 40)</label>
               <input
                 type="number"
                 className="input"

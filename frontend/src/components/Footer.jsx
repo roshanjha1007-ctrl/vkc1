@@ -14,7 +14,7 @@ export default function Footer() {
             <p className="mut mt-1" style={{ fontSize: 12 }}>
               Trusted connection. Better business.
               <br />
-              Verified B2B wholesale staples with 10/90 split payments &amp; automated GST billing.
+              Verified B2B wholesale staples with 40/60 split payments &amp; automated GST billing.
             </p>
           </div>
           <div>
@@ -29,9 +29,9 @@ export default function Footer() {
           <div>
             <b className="dk">Payment &amp; GST</b>
             <div className="mt-1 mut" style={{ fontSize: 12.5, lineHeight: 1.7 }}>
-              10% Advance via Razorpay
+              40% Advance via Razorpay
               <br />
-              90% Unlocked on Admin Approval
+              60% Unlocked on Admin Approval
               <br />
               Auto CGST / SGST / IGST Invoices
               <br />

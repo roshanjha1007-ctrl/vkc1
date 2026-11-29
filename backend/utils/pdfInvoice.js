@@ -117,18 +117,20 @@ function streamGstInvoicePdf(order, res) {
   y += 4;
   addRow('Grand Total (INR)', fmt(order.grandTotal), true);
 
-  // Payment Settlement Ledger (10/90 Split)
+  // Payment Settlement Ledger
   y += 14;
   doc.rect(40, y, 515, 76).strokeColor('#C9C9C3').lineWidth(1).stroke();
-  doc.font('Helvetica-Bold').fontSize(9).fillColor('#1E4C9A').text('PAYMENT SETTLEMENT LEDGER (10/90 SPLIT)', 52, y + 10);
+  doc.font('Helvetica-Bold').fontSize(9).fillColor('#1E4C9A').text('PAYMENT SETTLEMENT LEDGER', 52, y + 10);
+  const advancePercent = Number(order.advancePayment.percent ?? 40);
+  const balancePercent = Number(order.balancePayment.percent ?? (100 - advancePercent));
   doc.font('Helvetica').fontSize(8.5).fillColor('#222222');
   doc.text(
-    `10% Advance (${order.advancePayment.status}): ${fmt(order.advancePayment.amount)}  |  Ref: ${order.advancePayment.razorpayPaymentId || 'Pending'}`,
+    `${advancePercent}% Advance (${order.advancePayment.status}): ${fmt(order.advancePayment.amount)}  |  Ref: ${order.advancePayment.razorpayPaymentId || 'Pending'}`,
     52,
     y + 28
   );
   doc.text(
-    `90% Balance (${order.balancePayment.status}): ${fmt(order.balancePayment.amount)}  |  Ref: ${order.balancePayment.razorpayPaymentId || 'Pending'}`,
+    `${balancePercent}% Balance (${order.balancePayment.status}): ${fmt(order.balancePayment.amount)}  |  Ref: ${order.balancePayment.razorpayPaymentId || 'Pending'}`,
     52,
     y + 44
   );

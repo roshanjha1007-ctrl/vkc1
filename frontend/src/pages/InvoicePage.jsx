@@ -21,6 +21,8 @@ export default function InvoicePage() {
   }
 
   const isPaidFull = order.paymentStatus === 'PAID_IN_FULL';
+  const advancePercent = Number(order.advancePayment.percent ?? (order.grandTotal ? order.advancePayment.amount / order.grandTotal * 100 : 40));
+  const balancePercent = Number(order.balancePayment.percent ?? (100 - advancePercent));
 
   return (
     <div className="container mt-3" style={{ maxWidth: 920 }}>
@@ -135,11 +137,11 @@ export default function InvoicePage() {
         <div className="grid-2 mt-2" style={{ alignItems: 'center' }}>
           <div style={{ border: '1px solid var(--line)', borderRadius: 8, overflow: 'hidden', fontSize: 12.5 }}>
             <div className="between" style={{ padding: '10px 14px', borderBottom: '1px dashed var(--line)' }}>
-              <span>10% Advance ({order.advancePayment.status})</span>
+              <span>{advancePercent}% Advance ({order.advancePayment.status})</span>
               <b>₹{order.advancePayment.amount.toLocaleString('en-IN')}</b>
             </div>
             <div className="between" style={{ padding: '10px 14px', borderBottom: '1px dashed var(--line)' }}>
-              <span>90% Balance ({order.balancePayment.status})</span>
+              <span>{balancePercent}% Balance ({order.balancePayment.status})</span>
               <b>₹{order.balancePayment.amount.toLocaleString('en-IN')}</b>
             </div>
             <div className="between" style={{ padding: '10px 14px', background: '#F7F8FA', fontWeight: 900 }}>

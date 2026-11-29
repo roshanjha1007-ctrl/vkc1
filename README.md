@@ -3,9 +3,9 @@
 A **PostgreSQL + Express + React + Node.js** B2B wholesale marketplace (excluding delivery tracking, coupons/promo codes, and WhatsApp).
 
 ## Key Features
-- **10/90 Split Payment via Razorpay**: Buyers pay **10% upfront** via Razorpay to submit an order request to Admin. Once Admin approves the order in the Admin Dashboard, the **90% balance payment unlocks** so the buyer can pay **before or after delivery**.
+- **40/60 Split Payment via Razorpay**: Buyers pay **40% upfront** via Razorpay to submit an order request to Admin. Once Admin approves the order in the Admin Dashboard, the **60% balance payment unlocks** so the buyer can pay **before or after delivery**.
 - **20 Pre-Seeded Wholesale Products + Editable Bulk Slabs**: All 20 items from the attached price list (Wheat Atta, Basmati Rice, Non-Basmati Rice, Arhar Dal, Urad Dal, Rajma Chitra, Mustard Oil, Soybean Oil, Desi Ghee, Refined Sunflower Oil, Sugar, Turmeric Powder, Red Chilli Powder, Garam Masala, Salt (Iodised), Chana Dal, Moong Dal, Besan, Maida, Cumin Seeds) seeded with bulk quantity slabs, MOQ, HSN codes, and GST rates — **100% editable via Admin Dashboard**.
-- **Automated Indian GST Engine & PDF Tax Invoices**: Automatically calculates **CGST + SGST** (intra-state) or **IGST** (inter-state) based on Seller State vs. Buyer State, and generates downloadable **PDF GST Tax Invoices** (`pdfkit`) with HSN codes and 10/90 payment settlement receipts.
+- **Automated Indian GST Engine & PDF Tax Invoices**: Automatically calculates **CGST + SGST** (intra-state) or **IGST** (inter-state) based on Seller State vs. Buyer State, and generates downloadable **PDF GST Tax Invoices** (`pdfkit`) with HSN codes and 40/60 payment settlement receipts.
 - **Cancel / Return / Refund Flows**: Buyers can submit cancellation or return requests from **My Orders**; Admins approve/reject requests and trigger Razorpay refunds directly from the Admin Dashboard.
 - **Email & SMS Notifications**: Wired for **Nodemailer (SMTP)** and **Twilio (SMS)** using `.env` placeholders (no WhatsApp).
 - **Verified Buyer Reviews**: Star ratings and reviews on Product Detail pages with verified-purchase badges.
@@ -20,6 +20,7 @@ cp .env.example .env
 ```
 Edit `backend/.env` for local development. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` to non-placeholder values before running the seed command.
 - `DATABASE_URL` — PostgreSQL connection string
+- `DATABASE_SSL_CA_FILE` — optional path to the database provider's PEM CA certificate when the server certificate is not trusted by Node.js. TLS certificate verification remains enabled; do not disable it to work around certificate errors.
 - `JWT_SECRET` — strong 64-character random string
 - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` (mock payments are for development only)
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (Nodemailer email credentials)

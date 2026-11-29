@@ -7,6 +7,7 @@ let adminPool;
 let Order;
 let User;
 let WebhookEvent;
+let StoreSettings;
 let connectDB;
 let testSchema;
 
@@ -44,6 +45,7 @@ if (testDatabaseUrl) {
   Order = require('../models/Order');
   User = require('../models/User');
   WebhookEvent = require('../models/WebhookEvent');
+  StoreSettings = require('../models/StoreSettings');
 }
 
 const integration = (name, fn) => test(name, { skip: !testDatabaseUrl && 'Set TEST_DATABASE_URL to a loopback disposable database, plus TEST_DATABASE_DISPOSABLE=true.' }, fn);
@@ -65,6 +67,22 @@ integration('additive database setup creates idempotency and webhook tables and 
   assert.ok(indexes.has('app_checkout_requests:app_checkout_requests_expiry_idx'));
   assert.ok(indexes.has('app_webhook_events:app_webhook_events_pkey'));
   assert.ok(indexes.has('app_webhook_events:app_webhook_events_retry_idx'));
+});
+
+integration('store settings upgrade the old default split and preserve explicit custom splits', async () => {
+  await StoreSettings.create({ singletonKey: 'GLOBAL_SETTINGS', advancePercent: 10, paymentSplitVersion: 1 });
+  const settings = await StoreSettings.getSettings();
+  assert.equal(settings.advancePercent, 40);
+  assert.equal(settings.paymentSplitVersion, 2);
+
+  await StoreSettings.findOneAndUpdate(
+    { singletonKey: 'GLOBAL_SETTINGS' },
+    { $set: { advancePercent: 25, paymentSplitVersion: 1 } },
+    { new: true }
+  );
+  const custom = await StoreSettings.getSettings();
+  assert.equal(custom.advancePercent, 25);
+  assert.equal(custom.paymentSplitVersion, 2);
 });
 
 integration('database row locks serialize payment-intent initiation and preserve unrelated order fields', async () => {

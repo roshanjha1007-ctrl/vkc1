@@ -54,7 +54,7 @@ export default function ProductDetail() {
   const lineSubtotal = priceValid ? Math.round(activePrice * qty * 100) / 100 : 0;
   const estGst = Math.round(((lineSubtotal * product.gstRate) / 100) * 100) / 100;
   const estTotal = Math.round((lineSubtotal + estGst) * 100) / 100;
-  const estAdvance = Math.round(estTotal * 0.1 * 100) / 100;
+  const estAdvance = Math.round(estTotal * 0.4 * 100) / 100;
   const estBalance = Math.round((estTotal - estAdvance) * 100) / 100;
 
   const submitReview = async (e) => {
@@ -180,14 +180,14 @@ export default function ProductDetail() {
             </button>
           </div>
 
-          {/* 10/90 Payment Plan Callout */}
+          {/* 40/60 Payment Plan Callout */}
           <div className="split-now mt-2">
             <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--org-d)', letterSpacing: 1 }}>
-              BULKSETU 10 / 90 PAYMENT PLAN
+              BULKSETU 40 / 60 PAYMENT PLAN
             </div>
             <p style={{ fontSize: 13, marginTop: 4 }}>
-              Pay <b>10% advance (₹{estAdvance.toLocaleString('en-IN')})</b> upfront via Razorpay to submit your order request to Admin. Once Admin approves, the remaining{' '}
-              <b>90% (₹{estBalance.toLocaleString('en-IN')})</b> unlocks so you can pay before or after delivery.
+              Pay <b>40% advance (₹{estAdvance.toLocaleString('en-IN')})</b> upfront via Razorpay to submit your order request to Admin. Once Admin approves, the remaining{' '}
+              <b>60% (₹{estBalance.toLocaleString('en-IN')})</b> unlocks so you can pay before or after delivery.
             </p>
           </div>
         </div>

@@ -93,30 +93,32 @@ async function notifyOrderEvent({ user, order, eventType, extraNote = '' }) {
   const totalStr = `₹${order.grandTotal.toLocaleString('en-IN')}`;
   const advStr = `₹${order.advancePayment.amount.toLocaleString('en-IN')}`;
   const balStr = `₹${order.balancePayment.amount.toLocaleString('en-IN')}`;
+  const advancePercent = Number(order.advancePayment.percent ?? 40);
+  const balancePercent = Number(order.balancePayment.percent ?? (100 - advancePercent));
 
   const templates = {
     ADVANCE_PAID: {
-      subject: `BulkSetu Order ${order.orderNumber} — 10% Advance Received (${advStr})`,
-      sms: `BulkSetu: Order ${order.orderNumber} placed! 10% advance (${advStr}) received. Request sent to Admin to confirm & unlock 90% balance (${balStr}).`,
+      subject: `BulkSetu Order ${order.orderNumber} — ${advancePercent}% Advance Received (${advStr})`,
+      sms: `BulkSetu: Order ${order.orderNumber} placed! ${advancePercent}% advance (${advStr}) received. Request sent to Admin to confirm & unlock ${balancePercent}% balance (${balStr}).`,
       html: `<h2>Order Request Received — ${order.orderNumber}</h2>
         <p>Dear ${user.ownerName} (${user.businessName}),</p>
-        <p>We received your 10% advance payment of <b>${advStr}</b> for Order <b>${order.orderNumber}</b> (Total incl. GST: <b>${totalStr}</b>).</p>
-        <p>Your order request has been forwarded to the BulkSetu Admin team for approval. Once approved, your remaining 90% balance (${balStr}) will be unlocked so you can pay before or after delivery.</p>`,
+        <p>We received your ${advancePercent}% advance payment of <b>${advStr}</b> for Order <b>${order.orderNumber}</b> (Total incl. GST: <b>${totalStr}</b>).</p>
+        <p>Your order request has been forwarded to the BulkSetu Admin team for approval. Once approved, your remaining ${balancePercent}% balance (${balStr}) will be unlocked so you can pay before or after delivery.</p>`,
     },
     BALANCE_UNLOCKED: {
-      subject: `BulkSetu Order ${order.orderNumber} Approved — 90% Balance Unlocked`,
-      sms: `BulkSetu: Order ${order.orderNumber} approved by Admin! Your 90% balance (${balStr}) is now unlocked. Pay anytime before or after delivery in My Orders.`,
-      html: `<h2>Order Approved & 90% Payment Unlocked — ${order.orderNumber}</h2>
+      subject: `BulkSetu Order ${order.orderNumber} Approved — ${balancePercent}% Balance Unlocked`,
+      sms: `BulkSetu: Order ${order.orderNumber} approved by Admin! Your ${balancePercent}% balance (${balStr}) is now unlocked. Pay anytime before or after delivery in My Orders.`,
+      html: `<h2>Order Approved & ${balancePercent}% Payment Unlocked — ${order.orderNumber}</h2>
         <p>Dear ${user.ownerName},</p>
         <p>Great news! Your Order <b>${order.orderNumber}</b> has been confirmed by our team.</p>
-        <p>The remaining 90% balance of <b>${balStr}</b> is now unlocked in your <b>My Orders</b> dashboard. You may settle it before or after delivery via Razorpay.</p>`,
+        <p>The remaining ${balancePercent}% balance of <b>${balStr}</b> is now unlocked in your <b>My Orders</b> dashboard. You may settle it before or after delivery via Razorpay.</p>`,
     },
     BALANCE_PAID: {
       subject: `BulkSetu Order ${order.orderNumber} — Paid in Full & GST Invoice Ready`,
-      sms: `BulkSetu: 90% balance (${balStr}) received for ${order.orderNumber}. Order Paid in Full! Download your GST Tax Invoice from My Orders.`,
+      sms: `BulkSetu: ${balancePercent}% balance (${balStr}) received for ${order.orderNumber}. Order Paid in Full! Download your GST Tax Invoice from My Orders.`,
       html: `<h2>Payment Complete — ${order.orderNumber}</h2>
         <p>Dear ${user.ownerName},</p>
-        <p>We received your 90% balance payment of <b>${balStr}</b>. Order <b>${order.orderNumber}</b> (${totalStr}) is now <b>PAID IN FULL</b>.</p>
+        <p>We received your ${balancePercent}% balance payment of <b>${balStr}</b>. Order <b>${order.orderNumber}</b> (${totalStr}) is now <b>PAID IN FULL</b>.</p>
         <p>Your GST Tax Invoice (<b>${order.invoiceNumber}</b>) is ready for PDF download in My Orders.</p>`,
     },
     CANCEL_UPDATED: {

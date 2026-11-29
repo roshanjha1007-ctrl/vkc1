@@ -132,7 +132,7 @@ button, input, select, textarea { font-family: inherit; }
 .table td { padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .table tr.highlight td { background: var(--navy-soft); font-weight: 700; color: var(--navy); }
 
-/* 10/90 Split Boxes */
+/* 40/60 Split Boxes */
 .split-now { border: 2px solid var(--org); background: #FFFDF9; border-radius: 8px; padding: 12px 14px; }
 .split-later { border: 1.5px dashed var(--line-d); background: #FAFAFB; border-radius: 8px; padding: 12px 14px; }
 

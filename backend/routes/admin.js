@@ -179,7 +179,7 @@ router.get('/orders', async (req, res, next) => {
 
 /**
  * POST /api/admin/orders/:id/approve-unlock
- * Core workflow: Admin approves the 10%-paid order request & unlocks 90% payment
+ * Core workflow: Admin approves the advance-paid order request and unlocks the balance payment.
  * so the buyer can pay before or after delivery.
  */
 router.post('/orders/:id/approve-unlock', async (req, res, next) => {

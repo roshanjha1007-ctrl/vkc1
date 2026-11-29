@@ -58,7 +58,7 @@ export default function MyOrders() {
       setActiveOrder(data.order);
       setRzpData(data.razorpay);
     } catch (e) {
-      setErr(e.response?.data?.error || 'Could not initiate 90% payment.');
+      setErr(e.response?.data?.error || 'Could not initiate balance payment.');
     }
   };
 
@@ -79,7 +79,7 @@ export default function MyOrders() {
       await api.post(`/orders/${activeOrder._id}/verify-${activePaymentLeg}`, payload);
       setRzpData(null);
       setActiveOrder(null);
-      setMsg(activePaymentLeg === 'advance' ? 'Advance payment verified. Your order request is with Admin.' : '90% balance payment verified! Your order is now PAID IN FULL and your GST PDF invoice is ready.');
+      setMsg(activePaymentLeg === 'advance' ? 'Advance payment verified. Your order request is with Admin.' : 'Balance payment verified! Your order is now PAID IN FULL and your GST PDF invoice is ready.');
       loadOrders();
     } catch (e) {
       setErr(e.response?.data?.error || 'Balance verification failed.');
@@ -124,7 +124,7 @@ export default function MyOrders() {
           ['ALL', `All (${orders.length})`],
           ['PENDING_APPROVAL', 'Pending Admin Approval'],
           ['UNPAID', 'Unpaid / Expired'],
-          ['PAY_90', '90% Payment Unlocked'],
+          ['PAY_90', 'Balance Payment Unlocked'],
           ['COMPLETED', 'Paid in Full'],
           ['CANCEL_RETURN', 'Cancel / Return'],
         ].map(([key, label]) => (
@@ -183,7 +183,7 @@ export default function MyOrders() {
                 {o.items.map((it) => `${it.name} (${it.quantity} ${it.unit})`).join(' · ')}
               </div>
 
-              {/* 10/90 Payment Status Bar */}
+              {/* Payment status bar */}
               <div
                 className="flex mt-2"
                 style={{
@@ -206,11 +206,11 @@ export default function MyOrders() {
                   </span>
                 ) : o.balancePayment.unlocked ? (
                   <span className="chip chip-org">
-                    90% · ₹{o.balancePayment.amount.toLocaleString('en-IN')} — UNLOCKED (Pay before or after delivery)
+                    {o.balancePayment.percent ?? 60}% · ₹{o.balancePayment.amount.toLocaleString('en-IN')} — UNLOCKED (Pay before or after delivery)
                   </span>
                 ) : (
                   <span className="chip">
-                    90% · ₹{o.balancePayment.amount.toLocaleString('en-IN')} — LOCKED (Awaiting Admin approval)
+                    {o.balancePayment.percent ?? 60}% · ₹{o.balancePayment.amount.toLocaleString('en-IN')} — LOCKED (Awaiting Admin approval)
                   </span>
                 )}
               </div>
@@ -225,7 +225,7 @@ export default function MyOrders() {
                     className="btn btn-org btn-sm"
                     onClick={() => startBalancePayment(o)}
                   >
-                    Pay 90% Balance — ₹{o.balancePayment.amount.toLocaleString('en-IN')}
+                    Pay {o.balancePayment.percent ?? 60}% Balance — ₹{o.balancePayment.amount.toLocaleString('en-IN')}
                   </button>
                 )}
                 <Link to={`/invoice/${o._id}`} className="btn btn-sm">
@@ -266,7 +266,7 @@ export default function MyOrders() {
       {/* Razorpay payment modal */}
       <RazorpayModal
         open={Boolean(rzpData && activeOrder)}
-        title={activePaymentLeg === 'advance' ? 'Advance Payment' : '90% Balance Payment'}
+        title={activePaymentLeg === 'advance' ? 'Advance Payment' : 'Balance Payment'}
         subtitle={`Order ${activeOrder?.orderNumber || ''}${activePaymentLeg === 'balance' ? ' · Approved by Admin' : ''}`}
         amountInr={activePaymentLeg === 'advance' ? activeOrder?.advancePayment?.amount : activeOrder?.balancePayment?.amount}
         orderTotalInr={activeOrder?.grandTotal}

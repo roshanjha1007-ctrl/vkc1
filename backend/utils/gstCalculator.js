@@ -1,6 +1,6 @@
 /**
  * Pure server-side pricing, bulk slab resolution, Indian GST (CGST/SGST vs IGST),
- * and 10/90 payment split calculator.
+ * and configurable advance/balance payment split calculator.
  * Never trusts client-submitted prices or tax totals.
  */
 
@@ -30,7 +30,7 @@ function resolveSlabPrice(product, quantity) {
 }
 
 /**
- * Calculates full GST breakdown and 10/90 split for an order.
+ * Calculates full GST breakdown and payment split for an order.
  * @param {Array<{product: Object, quantity: number}>} lineInputs
  * @param {string} buyerState
  * @param {string} deliverySpeed - 'standard' | 'express'
@@ -102,7 +102,7 @@ function calculateOrderTotals(lineInputs, buyerState, deliverySpeed, settings) {
 
   const grandTotal = round2(subtotal + totalGst + deliveryFee);
 
-  const advancePercent = Number(settings.advancePercent ?? 10);
+  const advancePercent = Number(settings.advancePercent ?? 40);
   const balancePercent = round2(100 - advancePercent);
   const advanceAmount = round2((grandTotal * advancePercent) / 100);
   const balanceAmount = round2(grandTotal - advanceAmount);

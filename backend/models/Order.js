@@ -301,7 +301,7 @@ Order.recordAdvancePayment = async ({ orderId, payment, actor }) => {
       action: 'ADVANCE_PAID',
       actor,
       note: inventoryAvailable
-        ? `10% advance (₹${order.advancePayment.amount}) verified. Request sent to Admin.`
+        ? `${order.advancePayment.percent ?? 40}% advance (₹${order.advancePayment.amount}) verified. Request sent to Admin.`
         : `Advance payment verified, but inventory is unavailable; manual reconciliation is required.`,
       at: now,
     });

@@ -111,7 +111,7 @@ async function startOrResumePayment({ orderId, buyerId, leg }) {
       receipt: outcome.intent.receipt,
       notes: {
         orderNumber: order.orderNumber,
-        leg: leg === 'advance' ? 'ADVANCE_10_PERCENT' : 'BALANCE_90_PERCENT',
+        leg: leg === 'advance' ? 'ADVANCE_PERCENT' : 'BALANCE_PERCENT',
         buyerId: String(buyerId),
         paymentIntentId: outcome.intent.id,
       },
@@ -175,7 +175,7 @@ async function loadAndValidateLineItems(itemsInput, checkStock = true) {
 
 /**
  * POST /api/orders/preview
- * Live GST (CGST/SGST vs IGST) + slab price + 10/90 split preview
+ * Live GST (CGST/SGST vs IGST) + slab price + configured payment split preview
  */
 router.post('/preview', validate(previewSchema), async (req, res, next) => {
   try {
@@ -195,7 +195,7 @@ router.post('/preview', validate(previewSchema), async (req, res, next) => {
 
 /**
  * POST /api/orders
- * Creates order & Razorpay 10% advance payment order.
+ * Creates order & Razorpay advance payment order.
  * No coupons or promo codes supported.
  */
 router.post('/', protect, paymentLimiter, validate(createOrderSchema), async (req, res, next) => {
@@ -238,7 +238,7 @@ router.post('/', protect, paymentLimiter, validate(createOrderSchema), async (re
       const rzpOrder = await createRazorpayOrder({
         amountInr: calc.advanceAmount,
         receipt: `${orderNumber}-ADV`,
-        notes: { orderNumber, leg: 'ADVANCE_10_PERCENT', buyerId: String(req.user._id) },
+        notes: { orderNumber, leg: 'ADVANCE_PERCENT', buyerId: String(req.user._id) },
       });
 
       const order = await Order.createWithInventoryReservation({
@@ -325,7 +325,7 @@ router.post('/:id/create-advance-payment', protect, paymentLimiter, async (req, 
 
 /**
  * POST /api/orders/:id/verify-advance
- * Verifies 10% Razorpay advance -> submits order request to Admin.
+ * Verifies the Razorpay advance and submits the order request to Admin.
  */
 router.post(
   '/:id/verify-advance',
@@ -378,7 +378,7 @@ router.post(
 
 /**
  * POST /api/orders/:id/create-balance-payment
- * Buyer initiates 90% Razorpay payment (payable before or after delivery once Admin unlocks it).
+ * Buyer initiates the balance payment (payable before or after delivery once Admin unlocks it).
  */
 router.post('/:id/create-balance-payment', protect, paymentLimiter, async (req, res, next) => {
   try {
@@ -400,7 +400,7 @@ router.post('/:id/create-balance-payment', protect, paymentLimiter, async (req, 
 
 /**
  * POST /api/orders/:id/verify-balance
- * Verifies 90% Razorpay balance payment -> marks order PAID_IN_FULL.
+ * Verifies Razorpay balance payment -> marks order PAID_IN_FULL.
  */
 router.post(
   '/:id/verify-balance',
@@ -415,7 +415,7 @@ router.post(
         return res.status(403).json({ error: 'Forbidden.' });
       }
       if (!order.balancePayment.unlocked) {
-        return res.status(400).json({ error: '90% payment is not unlocked yet.' });
+        return res.status(400).json({ error: 'Balance payment is not unlocked yet.' });
       }
       if (order.balancePayment.status === 'PAID') {
         if (order.balancePayment.razorpayPaymentId !== req.body.razorpayPaymentId) {

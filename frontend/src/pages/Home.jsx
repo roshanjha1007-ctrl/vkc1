@@ -26,8 +26,8 @@ export default function Home() {
             </h1>
             <p className="mt-1" style={{ fontSize: 15, color: 'var(--txt)' }}>
               Connect directly with verified mills, manufacturers &amp; wholesalers. Pay just{' '}
-              <b>10% upfront via Razorpay</b> to place your order request, and settle the remaining{' '}
-              <b>90% after Admin approval</b> — before or after delivery.
+              <b>40% upfront via Razorpay</b> to place your order request, and settle the remaining{' '}
+              <b>60% after Admin approval</b> — before or after delivery.
             </p>
             <div className="flex mt-2" style={{ flexWrap: 'wrap' }}>
               <Link to="/products" className="btn btn-navy">
@@ -51,20 +51,20 @@ export default function Home() {
             }}
           >
             <div style={{ fontSize: 11, letterSpacing: 1.4, fontWeight: 800, color: '#FDB874' }}>
-              HOW BULKSETU 10 / 90 WORKS
+              HOW BULKSETU 40 / 60 WORKS
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 14, fontSize: 13.5 }}>
               <div>
                 <b>1. Pick Bulk Slabs:</b> Add wholesale staples meeting MOQ with automatic slab discounts.
               </div>
               <div>
-                <b>2. Pay 10% Advance:</b> Confirm your order request securely via Razorpay (UPI / Card / NetBanking).
+                <b>2. Pay 40% Advance:</b> Confirm your order request securely via Razorpay (UPI / Card / NetBanking).
               </div>
               <div>
-                <b>3. Admin Confirms &amp; Unlocks 90%:</b> Our team verifies your request and unlocks the 90% balance.
+                <b>3. Admin Confirms &amp; Unlocks 60%:</b> Our team verifies your request and unlocks the 60% balance.
               </div>
               <div>
-                <b>4. Pay 90% Anytime + Download GST PDF:</b> Pay before or after delivery &amp; download your GST Tax Invoice.
+                <b>4. Pay 60% Anytime + Download GST PDF:</b> Pay before or after delivery &amp; download your GST Tax Invoice.
               </div>
             </div>
           </div>
@@ -138,7 +138,7 @@ export default function Home() {
         <div className="grid-4">
           {[
             ['10,000+', 'Verified B2B Businesses'],
-            ['10 / 90', 'Flexible Split Payment'],
+            ['40 / 60', 'Flexible Split Payment'],
             ['100% GST', 'Compliant Tax Invoices'],
             ['Direct Mills', 'Wholesale Slab Pricing'],
           ].map(([val, label]) => (

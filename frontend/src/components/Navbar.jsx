@@ -19,7 +19,7 @@ export default function Navbar() {
     <>
       <div className="u-strip">
         <div className="container u-strip-inner">
-          <span>Free bulk freight on orders above ₹50,000 · Pay 10% upfront, 90% after Admin approval</span>
+          <span>Free bulk freight on orders above ₹50,000 · Pay 40% upfront, 60% after Admin approval</span>
           <div className="flex" style={{ gap: 14 }}>
             <Link to="/products">Wholesale Catalog</Link>
             {user?.role === 'admin' && (
