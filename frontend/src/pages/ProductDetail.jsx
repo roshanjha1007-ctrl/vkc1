@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useCart, resolveClientSlabPrice, quantityIncrement, normalizeCartQuantity } from '../context/CartContext';
+import CategoryImage from '../components/CategoryImage';
 
 export default function ProductDetail() {
   const { slug } = useParams();
@@ -86,6 +87,7 @@ export default function ProductDetail() {
       <div className="flex layout-sidebar" style={{ alignItems: 'flex-start', gap: 22 }}>
         {/* Main Product Column */}
         <div className="panel" style={{ flex: 1 }}>
+          <CategoryImage product={product} className="category-product-detail-image" />
           <div className="flex" style={{ flexWrap: 'wrap' }}>
             <span className="chip chip-navy">SKU: {product.sku}</span>
             <span className="chip">{product.category}</span>

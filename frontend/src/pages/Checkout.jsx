@@ -4,6 +4,7 @@ import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import RazorpayModal from '../components/RazorpayModal';
+import CategoryImage from '../components/CategoryImage';
 
 const INDIAN_STATES = [
   'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat',
@@ -308,10 +309,9 @@ export default function Checkout() {
               </div>
 
               {preview.items.map((it) => (
-                <div key={it.sku} className="between" style={{ fontSize: 12.5, marginBottom: 6 }}>
-                  <span>
-                    {it.name} ({it.quantity} {it.unit})
-                  </span>
+                <div key={it.sku} className="checkout-preview-item" style={{ fontSize: 12.5, marginBottom: 6 }}>
+                  <CategoryImage item={it} className="category-image-checkout" />
+                  <span className="checkout-preview-name">{it.name} ({it.quantity} {it.unit})</span>
                   <b>₹{it.taxableAmount.toLocaleString('en-IN')}</b>
                 </div>
               ))}

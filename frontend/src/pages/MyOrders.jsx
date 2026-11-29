@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import RazorpayModal from '../components/RazorpayModal';
+import CategoryImage from '../components/CategoryImage';
 
 export default function MyOrders() {
   const { user } = useAuth();
@@ -179,8 +180,13 @@ export default function MyOrders() {
                 </b>
               </div>
 
-              <div className="mut mt-1" style={{ fontSize: 12.5 }}>
-                {o.items.map((it) => `${it.name} (${it.quantity} ${it.unit})`).join(' · ')}
+              <div className="order-items mt-1">
+                {o.items.map((it) => (
+                  <span key={it.sku} className="order-item-chip">
+                    <CategoryImage item={it} className="category-image-order" />
+                    <span>{it.name} ({it.quantity} {it.unit})</span>
+                  </span>
+                ))}
               </div>
 
               {/* Payment status bar */}

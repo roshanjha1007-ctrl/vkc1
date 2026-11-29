@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
+import CategoryImage from './CategoryImage';
 
 export default function ProductCard({ product }) {
   const { addToCart } = useCart();
@@ -10,11 +11,12 @@ export default function ProductCard({ product }) {
   return (
     <div className="pcard">
       <Link to={`/p/${product.slug}`} className="pcard-thumb">
+        <CategoryImage product={product} />
         <span className="sku-tag">{product.sku}</span>
-        <span style={{ fontSize: 16, fontWeight: 900, color: 'var(--dark)', marginTop: 4 }}>
-          {product.name}
+        <span className="product-card-caption">
+          <span className="product-card-name">{product.name}</span>
+          <span className="product-card-category">{product.category}</span>
         </span>
-        <span className="cat-tag">{product.category}</span>
       </Link>
       <div className="pcard-body">
         <Link to={`/p/${product.slug}`} className="pcard-title">

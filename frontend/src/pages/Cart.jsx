@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../api/client';
+import CategoryImage from '../components/CategoryImage';
 import { useCart, resolveClientSlabPrice, quantityIncrement } from '../context/CartContext';
 
 export default function Cart() {
@@ -74,11 +75,16 @@ export default function Cart() {
                   return (
                     <tr key={product._id}>
                       <td>
-                        <Link to={`/p/${product.slug}`} className="dk" style={{ fontWeight: 800 }}>
-                          {product.name}
-                        </Link>
-                        <div className="mut" style={{ fontSize: 11.5 }}>
-                          {product.packSize} · MOQ {product.moq} {product.unit}
+                        <div className="cart-product">
+                          <CategoryImage product={product} className="category-image-cart" />
+                          <div>
+                            <Link to={`/p/${product.slug}`} className="dk" style={{ fontWeight: 800 }}>
+                              {product.name}
+                            </Link>
+                            <div className="mut" style={{ fontSize: 11.5 }}>
+                              {product.packSize} · MOQ {product.moq} {product.unit}
+                            </div>
+                          </div>
                         </div>
                       </td>
                       <td>
