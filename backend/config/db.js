@@ -119,7 +119,11 @@ async function connectDB() {
       client.release();
     }
   } catch (err) {
-    console.error('[PostgreSQL] Connection failed:', err.message);
+    if (['DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE'].includes(err.code)) {
+      console.error('[PostgreSQL] TLS certificate was rejected. Set DATABASE_SSL_CA_FILE to the database provider CA PEM; on Render upload it as database-ca.pem so it is available at /etc/secrets/database-ca.pem. Certificate verification remains enabled.');
+    } else {
+      console.error('[PostgreSQL] Connection failed:', err.message);
+    }
     throw err;
   }
 }
