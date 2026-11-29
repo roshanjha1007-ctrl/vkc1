@@ -48,7 +48,7 @@ const helmetMiddleware = helmet({
     },
   },
   crossOriginEmbedderPolicy: false,
-  hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
+  hsts: { maxAge: 31536000 },
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
 });
 
@@ -65,7 +65,7 @@ const corsMiddleware = cors({
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-CSRF-Token'],
 });
 
 const globalLimiter = rateLimit({

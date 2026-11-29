@@ -85,8 +85,15 @@ function defaults(name, data) {
     base.lockUntil = null;
   }
   if (name === 'Product') {
+    const pack = String(data.packSize || '').match(/^\s*(\d+(?:\.\d+)?)\s*(kg|kgs|l|litre|litres)?\b/i);
+    const packUnit = pack?.[2]?.toLowerCase();
+    const productUnit = String(data.unit || 'kg').toLowerCase();
+    const packIncrement = pack && (!packUnit || (productUnit === 'kg' && ['kg', 'kgs'].includes(packUnit)) || (productUnit === 'litre' && ['l', 'litre', 'litres'].includes(packUnit)))
+      ? Number(pack[1])
+      : 1;
     Object.assign(base, {
-      description: '', unit: 'kg', moq: 100, priceSlabs: [], gstRate: 5, stockQty: 5000,
+      description: '', unit: 'kg', moq: 100, quantityIncrement: Number.isInteger(data.quantityIncrement) && data.quantityIncrement > 0 ? data.quantityIncrement : Number.isInteger(packIncrement) && packIncrement > 0 ? packIncrement : 1,
+      priceSlabs: [], gstRate: 5, stockQty: 5000, reservedQty: 0,
       supplierType: 'Manufacturer', verifiedSupplier: true, images: [],
       specs: { grade: 'Commercial Wholesale Grade', shelfLife: '12 months', origin: 'India', packaging: 'Food-grade bulk pack' },
       certifications: ['FSSAI Certified', 'GST Invoice Available'], ratingAvg: 0,
@@ -111,6 +118,10 @@ function defaults(name, data) {
       cancelRequest: { reason: '', requestedAt: null, status: 'NONE', resolvedAt: null, adminNote: '' },
       returnRequest: { reason: '', requestedAt: null, status: 'NONE', resolvedAt: null, adminNote: '' },
       refund: { status: 'NONE', amount: 0, razorpayRefundId: '', processedAt: null, note: '' },
+      refunds: [],
+      inventoryReserved: false,
+      inventoryDeducted: false,
+      reservationExpiresAt: null,
     });
   }
   return Object.assign(base, data);
@@ -190,6 +201,7 @@ function createModel(name, table, normalize = (data) => data) {
       Object.defineProperty(doc, 'save', {
         enumerable: false,
         value: async function save() {
+          const expectedUpdatedAt = this.updatedAt;
           this.updatedAt = new Date().toISOString();
           if (name === 'User' && Array.isArray(this.addresses)) {
             this.addresses = this.addresses.map((address) => ({ ...address, _id: address._id || id() }));
@@ -203,7 +215,15 @@ function createModel(name, table, normalize = (data) => data) {
           }
           if (name === 'Order' && raw.buyer && typeof raw.buyer === 'object') raw.buyer = raw.buyer._id;
           const normalized = normalize(raw, false);
-          await pool.query(`UPDATE ${table} SET data = $1, updated_at = $2 WHERE id = $3`, [normalized, normalized.updatedAt, normalized._id]);
+          const result = await pool.query(
+            `UPDATE ${table} SET data = $1, updated_at = $2 WHERE id = $3 AND updated_at = $4`,
+            [normalized, normalized.updatedAt, normalized._id, expectedUpdatedAt]
+          );
+          if (result.rowCount !== 1) {
+            const err = new Error(`${name} changed while it was being updated. Reload the latest version and retry.`);
+            err.statusCode = 409;
+            throw err;
+          }
           if (name === 'User') this._storedPassword = normalized.password;
           return this;
         },
@@ -228,7 +248,7 @@ function createModel(name, table, normalize = (data) => data) {
       const doc = await this.findOne(filter);
       return doc ? { _id: doc._id } : null;
     },
-    async create(input) {
+    async create(input, executor = pool) {
       const now = new Date().toISOString();
       const data = normalize(defaults(name, input), true);
       data.createdAt ||= now;
@@ -239,7 +259,7 @@ function createModel(name, table, normalize = (data) => data) {
         data.addresses = (data.addresses || []).map((address) => ({ ...address, _id: address._id || id() }));
       }
       if (name === 'Product') { data.sku = String(data.sku).toUpperCase(); data.slug = String(data.slug).toLowerCase(); }
-      await pool.query(`INSERT INTO ${table} (id, data, created_at, updated_at) VALUES ($1, $2, $3, $4)`, [data._id, data, data.createdAt, data.updatedAt]);
+      await executor.query(`INSERT INTO ${table} (id, data, created_at, updated_at) VALUES ($1, $2, $3, $4)`, [data._id, data, data.createdAt, data.updatedAt]);
       return this.wrap(data, data.password);
     },
     async findByIdAndUpdate(value, update, options = {}) {

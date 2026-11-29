@@ -6,14 +6,16 @@ import ProductCard from '../components/ProductCard';
 export default function Home() {
   const [categories, setCategories] = useState([]);
   const [featured, setFeatured] = useState([]);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get('/products/categories').then((r) => setCategories(r.data.categories || [])).catch(() => {});
-    api.get('/products?featured=true&limit=10').then((r) => setFeatured(r.data.products || [])).catch(() => {});
+    api.get('/products/categories').then((r) => setCategories(r.data.categories || [])).catch(() => setError('Some storefront content could not be loaded.'));
+    api.get('/products?featured=true&limit=10').then((r) => setFeatured(r.data.products || [])).catch(() => setError('Some storefront content could not be loaded.'));
   }, []);
 
   return (
     <div>
+      {error && <div className="container mt-2"><div className="alert alert-err" role="alert">{error} <Link to="/products">Browse the catalog</Link></div></div>}
       {/* Hero Banner */}
       <section style={{ background: '#fff', borderBottom: '1px solid var(--line)', padding: '32px 0' }}>
         <div className="container grid-2" style={{ alignItems: 'center' }}>

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { useCart, resolveClientSlabPrice } from '../context/CartContext';
+import { useCart, resolveClientSlabPrice, quantityIncrement, normalizeCartQuantity } from '../context/CartContext';
 
 export default function ProductDetail() {
   const { slug } = useParams();
@@ -23,7 +23,7 @@ export default function ProductDetail() {
       const { data } = await api.get(`/products/${slug}`);
       setProduct(data.product);
       setReviews(data.reviews || []);
-      setQty(data.product.moq);
+      setQty(normalizeCartQuantity(data.product, data.product.moq));
     } catch {
       setErr('Product not found.');
     }
@@ -49,7 +49,9 @@ export default function ProductDetail() {
   }
 
   const activePrice = resolveClientSlabPrice(product, qty);
-  const lineSubtotal = Math.round(activePrice * qty * 100) / 100;
+  const priceValid = Number.isFinite(activePrice);
+  const quantityStep = quantityIncrement(product);
+  const lineSubtotal = priceValid ? Math.round(activePrice * qty * 100) / 100 : 0;
   const estGst = Math.round(((lineSubtotal * product.gstRate) / 100) * 100) / 100;
   const estTotal = Math.round((lineSubtotal + estGst) * 100) / 100;
   const estAdvance = Math.round(estTotal * 0.1 * 100) / 100;
@@ -97,7 +99,7 @@ export default function ProductDetail() {
           <p className="mut mt-1">{product.description}</p>
 
           <div className="flex mt-2" style={{ alignItems: 'baseline' }}>
-            <span style={{ fontSize: 30, fontWeight: 900, color: 'var(--dark)' }}>₹{activePrice}</span>
+            <span style={{ fontSize: 30, fontWeight: 900, color: 'var(--dark)' }}>{priceValid ? `₹${activePrice}` : 'Pricing unavailable'}</span>
             <span className="mut">/ {product.unit} (excl. {product.gstRate}% GST)</span>
           </div>
 
@@ -139,9 +141,9 @@ export default function ProductDetail() {
                 <button
                   type="button"
                   className="btn btn-sm"
-                  onClick={() => setQty((q) => Math.max(product.moq, q - 50))}
+                  onClick={() => setQty((q) => normalizeCartQuantity(product, q - quantityStep))}
                 >
-                  − 50
+                  − {quantityStep}
                 </button>
                 <input
                   type="number"
@@ -149,15 +151,16 @@ export default function ProductDetail() {
                   style={{ width: 110, textAlign: 'center', fontWeight: 800 }}
                   min={product.moq}
                   max={product.stockQty}
+                  step={quantityStep}
                   value={qty}
-                  onChange={(e) => setQty(Math.max(product.moq, Number(e.target.value) || product.moq))}
+                  onChange={(e) => setQty(normalizeCartQuantity(product, Number(e.target.value)))}
                 />
                 <button
                   type="button"
                   className="btn btn-sm"
-                  onClick={() => setQty((q) => Math.min(product.stockQty, q + 50))}
+                  onClick={() => setQty((q) => normalizeCartQuantity(product, q + quantityStep))}
                 >
-                  + 50
+                  + {quantityStep}
                 </button>
               </div>
             </div>
@@ -167,12 +170,13 @@ export default function ProductDetail() {
             <button
               type="button"
               className="btn btn-navy"
+              disabled={Number(product.stockQty) < Number(product.moq) || !priceValid}
               onClick={() => {
                 addToCart(product, qty);
                 navigate('/cart');
               }}
             >
-              Add to Cart — ₹{lineSubtotal.toLocaleString('en-IN')} + GST
+              {Number(product.stockQty) < Number(product.moq) ? 'Out of Stock' : !priceValid ? 'Contact us for pricing' : `Add to Cart — ₹${lineSubtotal.toLocaleString('en-IN')} + GST`}
             </button>
           </div>
 

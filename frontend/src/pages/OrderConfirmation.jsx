@@ -5,18 +5,22 @@ import api from '../api/client';
 export default function OrderConfirmation() {
   const { id } = useParams();
   const [order, setOrder] = useState(null);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get(`/orders/${id}`).then((r) => setOrder(r.data.order)).catch(() => {});
+    api.get(`/orders/${id}`).then((r) => setOrder(r.data.order)).catch((e) => setError(e.response?.data?.error || 'Could not load order confirmation.'));
   }, [id]);
 
   if (!order) {
     return (
       <div className="container mt-3">
-        <div className="panel">Loading order confirmation...</div>
+        <div className={error ? 'alert alert-err' : 'panel'} role={error ? 'alert' : undefined}>{error || 'Loading order confirmation...'}</div>
+        {error && <Link to="/orders" className="btn btn-navy mt-1">Go to My Orders</Link>}
       </div>
     );
   }
+
+  const inventoryReview = order.status === 'INVENTORY_REVIEW';
 
   return (
     <div className="container mt-3" style={{ maxWidth: 720 }}>
@@ -39,12 +43,15 @@ export default function OrderConfirmation() {
           ✓
         </div>
         <h1 className="dk" style={{ fontSize: 22, fontWeight: 900 }}>
-          10% Advance Paid — Order Request Submitted!
+          {inventoryReview ? 'Payment Received — Inventory Review Required' : '10% Advance Paid — Order Request Submitted!'}
         </h1>
         <p className="mut mt-1">
-          Order ID <b className="dk">{order.orderNumber}</b> · Confirmation sent via Email &amp; SMS.
-          <br />
-          Our Admin team will review and approve your request to unlock the 90% balance payment.
+          Order ID <b className="dk">{order.orderNumber}</b>.
+          {inventoryReview ? (
+            <><br />Your payment was verified, but stock changed before fulfillment. Our team must reconcile this order; do not submit another payment.</>
+          ) : (
+            <><br />Our Admin team will review and approve your request to unlock the 90% balance payment.</>
+          )}
         </p>
 
         <div
@@ -64,12 +71,12 @@ export default function OrderConfirmation() {
             </span>
           </div>
           <div className="between" style={{ padding: '12px 16px', borderBottom: '1px dashed var(--line)' }}>
-            <span>90% Remaining Balance</span>
+            <span>Remaining Balance</span>
             <span>
               <b>₹{order.balancePayment.amount.toLocaleString('en-IN')}</b>{' '}
-              <span className="chip chip-org">
-                {order.balancePayment.unlocked ? 'UNLOCKED — PAY NOW' : 'AWAITING ADMIN APPROVAL'}
-              </span>
+              {order.balancePayment.status === 'PAID' ? (
+                <span className="chip chip-ok">{order.balancePayment.amount === 0 ? 'INCLUDED IN ADVANCE' : 'PAID'}</span>
+              ) : <span className="chip chip-org">{order.balancePayment.unlocked ? 'UNLOCKED — PAY NOW' : 'AWAITING ADMIN APPROVAL'}</span>}
             </span>
           </div>
           <div className="between" style={{ padding: '12px 16px', background: '#F8F9FB', fontWeight: 900 }}>

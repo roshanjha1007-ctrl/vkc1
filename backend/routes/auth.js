@@ -1,9 +1,11 @@
 const express = require('express');
+const jwt = require('jsonwebtoken');
 const { z } = require('zod');
 const User = require('../models/User');
-const { signToken, setAuthCookie, protect } = require('../middleware/auth');
+const { getJwtSecret, signToken, setAuthCookie, protect } = require('../middleware/auth');
 const { authLimiter } = require('../middleware/security');
 const validate = require('../middleware/validate');
+const { INDIAN_STATES_AND_UTS } = require('../utils/india');
 
 const router = express.Router();
 
@@ -46,7 +48,7 @@ const addressSchema = z.object({
   line1: z.string().min(4).max(250),
   landmark: z.string().max(120).optional().default(''),
   city: z.string().min(2).max(80),
-  state: z.string().min(2).max(80),
+  state: z.enum(INDIAN_STATES_AND_UTS),
   pincode: z.string().regex(/^[1-9][0-9]{5}$/, 'Invalid 6-digit Indian pincode'),
   gstin: z.string().max(15).optional().default(''),
   isDefault: z.boolean().optional().default(false),
@@ -133,9 +135,31 @@ router.post('/login', authLimiter, validate(loginSchema), async (req, res, next)
   }
 });
 
-router.post('/logout', (_req, res) => {
-  res.clearCookie('bs_token', { path: '/' });
-  return res.json({ message: 'Logged out successfully.' });
+router.post('/logout', async (req, res, next) => {
+  try {
+    const token = req.cookies?.bs_token || (req.headers.authorization?.startsWith('Bearer ')
+      ? req.headers.authorization.split(' ')[1]
+      : null);
+    if (token) {
+      try {
+        const decoded = jwt.verify(token, getJwtSecret());
+        const user = await User.findById(decoded.id);
+        if (user && (user.tokenVersion || 0) === (decoded.tokenVersion || 0)) {
+          user.tokenVersion = (user.tokenVersion || 0) + 1;
+          await user.save();
+        }
+      } catch (tokenError) {
+        if (tokenError.name !== 'JsonWebTokenError' && tokenError.name !== 'TokenExpiredError' && tokenError.name !== 'NotBeforeError') {
+          throw tokenError;
+        }
+      }
+    }
+    const secure = process.env.COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production';
+    res.clearCookie('bs_token', { path: '/', httpOnly: true, secure, sameSite: secure ? 'strict' : 'lax' });
+    return res.json({ message: 'Logged out successfully.' });
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.get('/me', protect, (req, res) => {

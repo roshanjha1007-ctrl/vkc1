@@ -9,7 +9,7 @@ function getPoolConfig() {
 
   return {
     connectionString: url.toString(),
-    ...(preferTls ? { ssl: { rejectUnauthorized: false } } : {}),
+    ...(preferTls ? { ssl: { rejectUnauthorized: true } } : {}),
     max: 10,
     connectionTimeoutMillis: 10000,
   };
@@ -61,6 +61,34 @@ const schema = `
   );
   CREATE UNIQUE INDEX IF NOT EXISTS app_store_settings_key_uq
     ON app_store_settings ((data->>'singletonKey'));
+
+  CREATE TABLE IF NOT EXISTS app_checkout_requests (
+    buyer_id varchar(24) NOT NULL,
+    idempotency_key varchar(128) NOT NULL,
+    request_hash char(64) NOT NULL,
+    status varchar(20) NOT NULL,
+    order_id varchar(24),
+    response_data jsonb,
+    created_at timestamptz NOT NULL DEFAULT NOW(),
+    updated_at timestamptz NOT NULL DEFAULT NOW(),
+    expires_at timestamptz NOT NULL,
+    PRIMARY KEY (buyer_id, idempotency_key)
+  );
+  CREATE INDEX IF NOT EXISTS app_checkout_requests_expiry_idx ON app_checkout_requests (expires_at);
+
+  CREATE TABLE IF NOT EXISTS app_webhook_events (
+    id varchar(128) PRIMARY KEY,
+    event_type varchar(100) NOT NULL,
+    payload jsonb NOT NULL,
+    status varchar(20) NOT NULL DEFAULT 'PENDING',
+    attempts integer NOT NULL DEFAULT 0,
+    next_attempt_at timestamptz NOT NULL DEFAULT NOW(),
+    last_error text NOT NULL DEFAULT '',
+    received_at timestamptz NOT NULL DEFAULT NOW(),
+    processed_at timestamptz,
+    claimed_at timestamptz
+  );
+  CREATE INDEX IF NOT EXISTS app_webhook_events_retry_idx ON app_webhook_events (status, next_attempt_at);
 `;
 
 async function connectDB() {

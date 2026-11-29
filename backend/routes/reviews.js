@@ -21,18 +21,19 @@ async function recalcProductRating(productId) {
   ]);
   const avg = stats[0] ? Math.round(stats[0].avg * 10) / 10 : 0;
   const count = stats[0] ? stats[0].count : 0;
-  await Product.findByIdAndUpdate(productId, { ratingAvg: avg, ratingCount: count });
+  await Product.updateRating(productId, avg, count);
 }
 
 router.post('/:productId', protect, validate(reviewSchema), async (req, res, next) => {
   try {
     const product = await Product.findById(req.params.productId);
-    if (!product) return res.status(404).json({ error: 'Product not found.' });
+    if (!product || !product.isActive) return res.status(404).json({ error: 'Product not found.' });
 
     const hasPurchased = await Order.exists({
       buyer: req.user._id,
       'items.product': product._id,
       paymentStatus: { $in: ['ADVANCE_PAID', 'PAID_IN_FULL'] },
+      status: { $nin: ['CANCELLED', 'RETURNED', 'INVENTORY_REVIEW'] },
     });
 
     const review = await Review.findOneAndUpdate(

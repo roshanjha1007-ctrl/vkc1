@@ -5,6 +5,14 @@ const StoreSettings = require('../models/StoreSettings');
 
 const router = express.Router();
 
+const withAvailableStock = (product) => {
+  const { reservedQty = 0, ...publicProduct } = product;
+  return {
+    ...publicProduct,
+    stockQty: Math.max(0, Number(product.stockQty || 0) - Number(reservedQty || 0)),
+  };
+};
+
 /**
  * GET /api/products/settings
  * Public storefront settings (seller state for GST preview, delivery thresholds, advance %)
@@ -113,7 +121,7 @@ router.get('/', async (req, res, next) => {
     ]);
 
     res.json({
-      products,
+      products: products.map(withAvailableStock),
       pagination: {
         total,
         page: pageNum,
@@ -138,7 +146,7 @@ router.get('/:slugOrId', async (req, res, next) => {
       return res.status(404).json({ error: 'Product not found.' });
     }
     const reviews = await Review.find({ product: product._id }).sort({ createdAt: -1 }).limit(50).lean();
-    res.json({ product, reviews });
+    res.json({ product: withAvailableStock(product), reviews });
   } catch (err) {
     next(err);
   }

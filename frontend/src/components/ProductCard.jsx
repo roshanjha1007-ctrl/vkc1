@@ -48,9 +48,10 @@ export default function ProductCard({ product }) {
           <button
             type="button"
             className="btn btn-navy btn-sm"
+            disabled={Number(product.stockQty) < Number(product.moq)}
             onClick={() => addToCart(product, product.moq)}
           >
-            Add to Cart
+            {Number(product.stockQty) < Number(product.moq) ? 'Out of Stock' : 'Add to Cart'}
           </button>
         </div>
       </div>

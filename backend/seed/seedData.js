@@ -492,6 +492,14 @@ const INITIAL_PRODUCTS = [
 ];
 
 async function seed() {
+  const adminEmail = process.env.ADMIN_EMAIL;
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (!adminEmail || !adminPassword || /replace-me|change_me|placeholder/i.test(`${adminEmail} ${adminPassword}`)) {
+    throw new Error('Set explicit ADMIN_EMAIL and ADMIN_PASSWORD values before seeding.');
+  }
+  if (process.env.NODE_ENV === 'production' && adminEmail.toLowerCase() === 'admin@bulksetu.in') {
+    throw new Error('Choose a non-demo ADMIN_EMAIL for production seeding.');
+  }
   await connectDB();
 
   await StoreSettings.getSettings();
@@ -501,8 +509,6 @@ async function seed() {
   }
   console.log(`[Seed] Upserted ${INITIAL_PRODUCTS.length} wholesale products.`);
 
-  const adminEmail = process.env.ADMIN_EMAIL || 'admin@bulksetu.in';
-  const adminPassword = process.env.ADMIN_PASSWORD || 'Admin@BulkSetu2026!';
   const existingAdmin = await User.findOne({ email: adminEmail });
   if (!existingAdmin) {
     await User.create({
@@ -518,35 +524,16 @@ async function seed() {
     console.log(`[Seed] Created Admin account: ${adminEmail}`);
   }
 
-  const demoBuyerEmail = 'orders@guptatraders.in';
-  const existingBuyer = await User.findOne({ email: demoBuyerEmail });
-  if (!existingBuyer) {
-    await User.create({
-      businessName: 'Gupta Traders & Co.',
-      ownerName: 'Ramesh Gupta',
-      email: demoBuyerEmail,
-      phone: '+91 98111 22334',
-      gstin: '27AAACG4321K1Z8',
-      buyerType: 'Wholesaler',
-      password: 'Buyer@BulkSetu2026!',
-      role: 'buyer',
-      addresses: [
-        {
-          label: 'Primary Warehouse',
-          businessName: 'Gupta Traders & Co.',
-          contactName: 'Ramesh Gupta',
-          phone: '+91 98111 22334',
-          line1: 'Shop 14-16, APMC Grain Market, Vashi',
-          landmark: 'Gate 2 Wholesale Yard',
-          city: 'Navi Mumbai',
-          state: 'Maharashtra',
-          pincode: '400703',
-          gstin: '27AAACG4321K1Z8',
-          isDefault: true,
-        },
-      ],
-    });
-    console.log(`[Seed] Created Demo Buyer account: ${demoBuyerEmail}`);
+  if (process.env.NODE_ENV === 'production') {
+    for (const demoEmail of ['admin@bulksetu.in', 'orders@guptatraders.in']) {
+      const demoUser = await User.findOne({ email: demoEmail });
+      if (demoUser?.isActive) {
+        demoUser.isActive = false;
+        demoUser.tokenVersion = (demoUser.tokenVersion || 0) + 1;
+        await demoUser.save();
+        console.log('[Seed] Disabled a legacy demo account for production.');
+      }
+    }
   }
 
   await pool.end();

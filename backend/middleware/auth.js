@@ -58,4 +58,4 @@ const requireAdmin = (req, res, next) => {
   next();
 };
 
-module.exports = { signToken, setAuthCookie, protect, requireAdmin };
+module.exports = { getJwtSecret, signToken, setAuthCookie, protect, requireAdmin };

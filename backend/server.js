@@ -5,6 +5,9 @@ const compression = require('compression');
 const morgan = require('morgan');
 
 const { connectDB } = require('./config/db');
+const { pool } = require('./config/db');
+const Order = require('./models/Order');
+const WebhookEvent = require('./models/WebhookEvent');
 const {
   helmetMiddleware,
   corsMiddleware,
@@ -13,6 +16,7 @@ const {
   xssSanitizer,
 } = require('./middleware/security');
 const errorHandler = require('./middleware/errorHandler');
+const { validateRazorpayConfiguration } = require('./utils/razorpay');
 
 const authRoutes = require('./routes/auth');
 const productRoutes = require('./routes/products');
@@ -22,8 +26,12 @@ const adminRoutes = require('./routes/admin');
 
 const app = express();
 
-// Trust proxy when deployed behind Nginx / Cloudflare / Render / Railway
-app.set('trust proxy', 1);
+// Trust only the configured number of trusted reverse-proxy hops. Direct access defaults to no trust.
+const trustedProxyHops = Number(process.env.TRUST_PROXY_HOPS || 0);
+if (!Number.isInteger(trustedProxyHops) || trustedProxyHops < 0) {
+  throw new Error('TRUST_PROXY_HOPS must be a non-negative integer.');
+}
+app.set('trust proxy', trustedProxyHops);
 app.disable('x-powered-by');
 
 // Security headers & CORS
@@ -45,6 +53,7 @@ app.use(
 );
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 app.use(cookieParser());
+app.use('/api', require('./middleware/csrf'));
 
 // Request sanitization layers
 app.use(hppMiddleware);
@@ -73,13 +82,57 @@ app.use(errorHandler);
 
 const PORT = Number(process.env.PORT || 5000);
 
+function validateProductionConfiguration() {
+  if (process.env.NODE_ENV !== 'production') return;
+  const jwtSecret = process.env.JWT_SECRET || '';
+  if (jwtSecret.length < 32 || /change|placeholder|example/i.test(jwtSecret)) {
+    throw new Error('JWT_SECRET must be a unique secret of at least 32 characters in production.');
+  }
+  const origins = (process.env.FRONTEND_URL || '').split(',').map((origin) => origin.trim()).filter(Boolean);
+  if (!origins.length || origins.some((origin) => {
+    try { return new URL(origin).protocol !== 'https:'; } catch { return true; }
+  })) {
+    throw new Error('FRONTEND_URL must contain one or more valid HTTPS origins in production.');
+  }
+  if (trustedProxyHops > 0 && process.env.TRUST_PROXY_HOPS === undefined) {
+    throw new Error('Set TRUST_PROXY_HOPS explicitly when deploying behind a trusted proxy.');
+  }
+}
+
+validateProductionConfiguration();
+validateRazorpayConfiguration();
 connectDB().then(() => {
   const server = app.listen(PORT, () => {
     console.log(`[BulkSetu API] Running on port ${PORT} (${process.env.NODE_ENV || 'development'})`);
   });
 
+  const expireReservations = async () => {
+    try {
+      await Order.expireUnpaidInventoryReservations();
+    } catch (err) {
+      console.error('[Inventory Reservation Cleanup Error]', err.message);
+    }
+  };
+  void expireReservations();
+  const reservationTimer = setInterval(expireReservations, 60 * 1000);
+  reservationTimer.unref();
+  const checkoutCleanupTimer = setInterval(() => {
+    Order.expireCheckoutRequests().catch((err) => console.error('[Checkout idempotency cleanup] Failed:', err.message));
+  }, 60 * 60 * 1000);
+  checkoutCleanupTimer.unref();
+  const webhookRecoveryTimer = setInterval(() => {
+    WebhookEvent.processPending(20).catch((err) => console.error('[Webhook recovery] Failed:', err.message));
+  }, 10 * 1000);
+  webhookRecoveryTimer.unref();
+
   process.on('SIGTERM', () => {
     console.log('[BulkSetu API] SIGTERM received, shutting down cleanly...');
-    server.close(() => process.exit(0));
+    clearInterval(reservationTimer);
+    clearInterval(checkoutCleanupTimer);
+    clearInterval(webhookRecoveryTimer);
+    server.close(async () => {
+      await pool.end();
+      process.exit(0);
+    });
   });
 });

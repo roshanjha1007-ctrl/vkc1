@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -6,10 +6,13 @@ import { useCart } from '../context/CartContext';
 import RazorpayModal from '../components/RazorpayModal';
 
 const INDIAN_STATES = [
-  'Andhra Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Delhi', 'Goa', 'Gujarat',
+  'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat',
   'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh',
-  'Maharashtra', 'Odisha', 'Punjab', 'Rajasthan', 'Tamil Nadu', 'Telangana',
-  'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
+  'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab',
+  'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand',
+  'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh',
+  'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir', 'Ladakh',
+  'Lakshadweep', 'Puducherry',
 ];
 
 export default function Checkout() {
@@ -35,13 +38,18 @@ export default function Checkout() {
   const [preview, setPreview] = useState(null);
   const [sellerState, setSellerState] = useState('Maharashtra');
   const [error, setError] = useState('');
+  const [previewError, setPreviewError] = useState('');
   const [busy, setBusy] = useState(false);
 
   const [pendingOrder, setPendingOrder] = useState(null);
   const [rzpData, setRzpData] = useState(null);
+  const checkoutKey = useRef(null);
+  const checkoutStorageKey = `bulksetu_checkout_request:${user?._id || user?.id || 'anonymous'}`;
 
   useEffect(() => {
     if (items.length === 0) return;
+    setPreview(null);
+    setPreviewError('');
     api
       .post('/orders/preview', {
         items: items.map((i) => ({ productId: i.product._id, quantity: i.quantity })),
@@ -52,7 +60,7 @@ export default function Checkout() {
         setPreview(r.data.summary);
         setSellerState(r.data.sellerState);
       })
-      .catch(() => {});
+      .catch((e) => setPreviewError(e.response?.data?.error || 'Could not validate current stock and pricing.'));
   }, [items, address.state, deliverySpeed]);
 
   if (items.length === 0 && !pendingOrder) {
@@ -68,13 +76,26 @@ export default function Checkout() {
     setError('');
     setBusy(true);
     try {
-      const { data } = await api.post('/orders', {
+      const payload = {
         items: items.map((i) => ({ productId: i.product._id, quantity: i.quantity })),
         shippingAddress: address,
         deliverySpeed,
         poNumber,
         deliveryInstructions,
-      });
+      };
+      const fingerprint = JSON.stringify(payload);
+      if (!checkoutKey.current || checkoutKey.current.fingerprint !== fingerprint) {
+        let stored;
+        try { stored = JSON.parse(sessionStorage.getItem(checkoutStorageKey) || 'null'); } catch { stored = null; }
+        const key = stored?.fingerprint === fingerprint
+          ? stored.key
+          : globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+        checkoutKey.current = { fingerprint, key };
+        try { sessionStorage.setItem(checkoutStorageKey, JSON.stringify(checkoutKey.current)); } catch { /* server idempotency still protects same-tab retries */ }
+      }
+      const { data } = await api.post('/orders', {
+        ...payload,
+      }, { headers: { 'Idempotency-Key': checkoutKey.current.key } });
       setPendingOrder(data.order);
       setRzpData(data.razorpay);
     } catch (err) {
@@ -88,6 +109,7 @@ export default function Checkout() {
   const handlePaymentSuccess = async (paymentPayload) => {
     try {
       await api.post(`/orders/${pendingOrder._id}/verify-advance`, paymentPayload);
+      try { sessionStorage.removeItem(checkoutStorageKey); } catch { /* storage may be unavailable */ }
       clearCart();
       navigate(`/order/${pendingOrder._id}/confirmed`);
     } catch (err) {
@@ -102,6 +124,7 @@ export default function Checkout() {
         Checkout — Delivery, GST &amp; 10/90 Payment Split
       </h1>
       {error && <div className="alert alert-err">{error}</div>}
+      {previewError && <div className="alert alert-err" role="alert">{previewError}</div>}
 
       <form onSubmit={handlePlaceOrder} className="flex layout-sidebar" style={{ alignItems: 'flex-start', gap: 22 }}>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -363,7 +386,7 @@ export default function Checkout() {
                 </div>
               </div>
 
-              <button type="submit" className="btn btn-org btn-block mt-2" disabled={busy}>
+              <button type="submit" className="btn btn-org btn-block mt-2" disabled={busy || Boolean(pendingOrder)}>
                 {busy
                   ? 'Creating Razorpay Order...'
                   : `Pay ₹${preview.advanceAmount.toLocaleString('en-IN')} (${preview.advancePercent}%) & Place Request`}
@@ -372,6 +395,12 @@ export default function Checkout() {
           )}
         </aside>
       </form>
+
+      {pendingOrder && !rzpData && (
+        <div className="alert alert-info mt-2" role="status">
+          Order {pendingOrder.orderNumber} is awaiting advance payment. Resume it from <a href="/my-orders">My Orders</a>; its inventory reservation expires at {new Date(pendingOrder.reservationExpiresAt).toLocaleString('en-IN')}.
+        </div>
+      )}
 
       <RazorpayModal
         open={Boolean(rzpData && pendingOrder)}

@@ -16,6 +16,10 @@ import InvoicePage from './pages/InvoicePage';
 import AuthPage from './pages/AuthPage';
 import AdminDashboard from './pages/admin/AdminDashboard';
 
+function NotFound() {
+  return <div className="container mt-3"><div className="panel"><h1 className="dk">Page not found</h1><p className="mut mt-1">The page you requested does not exist.</p></div></div>;
+}
+
 export default function App() {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -68,6 +72,7 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
       <Footer />

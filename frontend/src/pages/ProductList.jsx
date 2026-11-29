@@ -19,6 +19,7 @@ export default function ProductList() {
   const [products, setProducts] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const category = searchParams.get('category') || '';
   const search = searchParams.get('search') || '';
@@ -26,9 +27,13 @@ export default function ProductList() {
   const maxMoq = searchParams.get('maxMoq') || '';
   const supplierType = searchParams.get('supplierType') || '';
   const verifiedOnly = searchParams.get('verifiedOnly') === 'true';
+  const page = Math.max(1, Number(searchParams.get('page')) || 1);
+  const pageSize = 24;
+  const pages = Math.ceil(total / pageSize);
 
   useEffect(() => {
     setLoading(true);
+    setError('');
     const params = new URLSearchParams();
     if (category) params.set('category', category);
     if (search) params.set('search', search);
@@ -36,6 +41,8 @@ export default function ProductList() {
     if (maxMoq) params.set('maxMoq', maxMoq);
     if (supplierType) params.set('supplierType', supplierType);
     if (verifiedOnly) params.set('verifiedOnly', 'true');
+    params.set('page', String(page));
+    params.set('limit', String(pageSize));
 
     api
       .get(`/products?${params.toString()}`)
@@ -43,11 +50,16 @@ export default function ProductList() {
         setProducts(r.data.products || []);
         setTotal(r.data.pagination?.total || 0);
       })
+      .catch((e) => {
+        setProducts([]);
+        setError(e.response?.data?.error || 'Could not load products. Please try again.');
+      })
       .finally(() => setLoading(false));
-  }, [category, search, sort, maxMoq, supplierType, verifiedOnly]);
+  }, [category, search, sort, maxMoq, supplierType, verifiedOnly, page]);
 
   const updateParam = (key, value) => {
     const next = new URLSearchParams(searchParams);
+    if (key !== 'page') next.delete('page');
     if (value) next.set(key, value);
     else next.delete(key);
     setSearchParams(next);
@@ -152,7 +164,9 @@ export default function ProductList() {
             </select>
           </div>
 
-          {loading ? (
+          {error ? (
+            <div className="alert alert-err" role="alert">{error}</div>
+          ) : loading ? (
             <div className="panel">Loading wholesale catalog...</div>
           ) : products.length === 0 ? (
             <div className="panel">No products match your filters. Try clearing filters.</div>
@@ -161,6 +175,13 @@ export default function ProductList() {
               {products.map((p) => (
                 <ProductCard key={p._id} product={p} />
               ))}
+            </div>
+          )}
+          {!error && !loading && pages > 1 && (
+            <div className="between mt-2" aria-label="Product pages">
+              <button type="button" className="btn btn-sm" disabled={page <= 1} onClick={() => updateParam('page', String(page - 1))}>Previous</button>
+              <span className="mut">Page {page} of {pages}</span>
+              <button type="button" className="btn btn-sm" disabled={page >= pages} onClick={() => updateParam('page', String(page + 1))}>Next</button>
             </div>
           )}
         </div>

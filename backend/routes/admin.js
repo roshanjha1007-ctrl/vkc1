@@ -5,14 +5,68 @@ const Product = require('../models/Product');
 const User = require('../models/User');
 const StoreSettings = require('../models/StoreSettings');
 const { protect, requireAdmin } = require('../middleware/auth');
+const { paymentLimiter } = require('../middleware/security');
 const validate = require('../middleware/validate');
-const { createRazorpayRefund } = require('../utils/razorpay');
+const { createRazorpayRefund, findRazorpayRefundByIntent } = require('../utils/razorpay');
 const { notifyOrderEvent } = require('../utils/notifications');
+const { INDIAN_STATES_AND_UTS } = require('../utils/india');
+const { inspectPriceSlabs } = require('../utils/priceSlabs');
+const { calculateDashboardMetrics } = require('../utils/dashboardMetrics');
+const { pool } = require('../config/db');
 
 const router = express.Router();
 
 // All admin routes require authenticated admin role
 router.use(protect, requireAdmin);
+
+router.get('/webhook-events/unresolved', async (_req, res, next) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, event_type AS "eventType", status, attempts, last_error AS "lastError", received_at AS "receivedAt", next_attempt_at AS "nextAttemptAt"
+       FROM app_webhook_events WHERE status IN ('PENDING', 'PROCESSING', 'FAILED') ORDER BY received_at LIMIT 100`
+    );
+    res.json({ events: rows });
+  } catch (err) { next(err); }
+});
+
+router.get('/refunds/unresolved', async (_req, res, next) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, data FROM app_orders WHERE EXISTS (
+         SELECT 1 FROM jsonb_array_elements(COALESCE(data->'refunds', '[]'::jsonb)) r
+         WHERE upper(COALESCE(r->>'status', '')) IN ('SUBMITTING', 'UNKNOWN', 'PROCESSING', 'PENDING')
+       ) ORDER BY updated_at DESC LIMIT 100`
+    );
+    res.json({ refunds: rows.map(({ id, data }) => ({ orderId: id, orderNumber: data.orderNumber, status: data.refund?.status, refunds: (data.refunds || []).filter((r) => ['SUBMITTING', 'UNKNOWN', 'PROCESSING', 'PENDING'].includes(String(r.status).toUpperCase())).map(({ intentId, paymentLeg, amount, status, razorpayRefundId, error, updatedAt }) => ({ intentId, paymentLeg, amount, status, razorpayRefundId, error, updatedAt })) })) });
+  } catch (err) { next(err); }
+});
+
+router.post('/refunds/reconcile', paymentLimiter, async (_req, res, next) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, data FROM app_orders WHERE EXISTS (
+         SELECT 1 FROM jsonb_array_elements(COALESCE(data->'refunds', '[]'::jsonb)) r
+         WHERE upper(COALESCE(r->>'status', '')) IN ('SUBMITTING', 'UNKNOWN', 'PROCESSING', 'PENDING')
+       ) ORDER BY updated_at LIMIT 50`
+    );
+    let reconciled = 0;
+    for (const { id, data } of rows) {
+      for (const refund of (data.refunds || []).filter((entry) => ['UNKNOWN', 'SUBMITTING', 'PROCESSING', 'PENDING'].includes(String(entry.status).toUpperCase()))) {
+        try {
+          const providerRefund = await findRazorpayRefundByIntent(refund.paymentId, refund.intentId);
+          if (providerRefund) {
+            await Order.updateRefundIntent({ intentId: refund.intentId, providerRefund });
+            reconciled += 1;
+          }
+        } catch (err) {
+          // Leave unresolved intents locked; the response is surfaced in the unresolved list.
+          console.warn(`[Refund reconciliation] ${id}/${refund.intentId}: ${err.message}`);
+        }
+      }
+    }
+    res.json({ reconciled });
+  } catch (err) { next(err); }
+});
 
 const productSchema = z.object({
   sku: z.string().min(2).max(40),
@@ -30,13 +84,14 @@ const productSchema = z.object({
   unit: z.enum(['kg', 'litre']).default('kg'),
   packSize: z.string().min(2).max(80),
   moq: z.number().int().min(1),
-  basePrice: z.number().min(0),
+  quantityIncrement: z.number().int().min(1).optional(),
+  basePrice: z.number().positive(),
   priceSlabs: z
     .array(
       z.object({
         minQty: z.number().int().min(1),
         maxQty: z.number().int().min(1).nullable().optional(),
-        price: z.number().min(0),
+        price: z.number().positive(),
       })
     )
     .min(1),
@@ -50,13 +105,17 @@ const productSchema = z.object({
   verifiedSupplier: z.boolean().optional().default(true),
   isFeatured: z.boolean().optional().default(false),
   isActive: z.boolean().optional().default(true),
+}).superRefine((product, ctx) => {
+  for (const message of inspectPriceSlabs(product.priceSlabs, product.moq)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['priceSlabs'], message });
+  }
 });
 
 const settingsSchema = z.object({
   businessName: z.string().min(2).max(150),
   gstin: z.string().min(10).max(15),
   address: z.string().min(5).max(300),
-  state: z.string().min(2).max(80),
+  state: z.enum(INDIAN_STATES_AND_UTS),
   supportEmail: z.string().email(),
   supportPhone: z.string().min(8).max(25),
   advancePercent: z.number().min(5).max(100),
@@ -66,51 +125,32 @@ const settingsSchema = z.object({
   invoicePrefix: z.string().min(2).max(20),
 });
 
+const refundRequestSchema = z.object({
+  amount: z.number().positive().finite().optional(),
+  note: z.string().max(250).optional(),
+});
+
 /**
  * GET /api/admin/dashboard
  * Overview KPIs for Admin Dashboard
  */
 router.get('/dashboard', async (_req, res, next) => {
   try {
-    const [orders, productCount, activeBuyers] = await Promise.all([
-      Order.find({ status: { $ne: 'AWAITING_ADVANCE' } }).lean(),
+    const [orders, productCount, buyers] = await Promise.all([
+      Order.find().lean(),
       Product.countDocuments(),
-      User.countDocuments({ role: 'buyer' }),
+      User.find({ role: 'buyer' }).select('role isActive').lean(),
     ]);
-
-    let totalGmv = 0;
-    let totalCollected = 0;
-    let pendingBalanceReceivable = 0;
-    let pendingApprovals = 0;
-    let openRequests = 0;
-
-    for (const o of orders) {
-      if (!['CANCELLED', 'RETURNED'].includes(o.status)) {
-        totalGmv += o.grandTotal;
-      }
-      if (o.advancePayment.status === 'PAID') totalCollected += o.advancePayment.amount;
-      if (o.balancePayment.status === 'PAID') totalCollected += o.balancePayment.amount;
-      if (
-        o.advancePayment.status === 'PAID' &&
-        o.balancePayment.status !== 'PAID' &&
-        !['CANCELLED', 'RETURNED'].includes(o.status)
-      ) {
-        pendingBalanceReceivable += o.balancePayment.amount;
-      }
-      if (o.status === 'PENDING_ADMIN_APPROVAL') pendingApprovals += 1;
-      if (['CANCEL_REQUESTED', 'RETURN_REQUESTED'].includes(o.status)) openRequests += 1;
-    }
+    const kpis = calculateDashboardMetrics(orders, productCount, buyers);
 
     res.json({
-      kpis: {
-        totalOrders: orders.length,
-        totalGmv: Math.round(totalGmv * 100) / 100,
-        totalCollected: Math.round(totalCollected * 100) / 100,
-        pendingBalanceReceivable: Math.round(pendingBalanceReceivable * 100) / 100,
-        pendingApprovals,
-        openRequests,
-        productCount,
-        activeBuyers,
+      kpis,
+      metricDefinitions: {
+        totalGmv: 'Gross value of orders with a paid advance that are not in a final excluded state; pending cancellation/return review remains included until approved.',
+        totalOrders: 'All application orders, including unpaid and expired orders.',
+        paidGmvOrders: 'Count of orders included in totalGmv.',
+        totalCollected: 'Captured payment legs less refunds confirmed as processed.',
+        activeBuyers: 'Buyer accounts with isActive=true.',
       },
     });
   } catch (err) {
@@ -144,27 +184,13 @@ router.get('/orders', async (req, res, next) => {
  */
 router.post('/orders/:id/approve-unlock', async (req, res, next) => {
   try {
-    const order = await Order.findById(req.params.id).populate('buyer');
-    if (!order) return res.status(404).json({ error: 'Order not found.' });
-    if (order.advancePayment.status !== 'PAID') {
-      return res.status(400).json({ error: '10% advance has not been paid yet.' });
-    }
-
-    order.status = 'CONFIRMED';
-    order.balancePayment.unlocked = true;
-    order.balancePayment.unlockedAt = new Date();
-    if (order.balancePayment.status === 'LOCKED') {
-      order.balancePayment.status = 'PENDING';
-    }
-    if (req.body.adminNotes) order.adminNotes = req.body.adminNotes;
-    order.auditLog.push({
-      action: 'ADMIN_APPROVED_UNLOCKED_90',
+    const { order } = await Order.approveAndUnlock({
+      orderId: req.params.id,
       actor: req.user.email,
-      note: 'Order approved by Admin; 90% balance payment unlocked for buyer (payable before or after delivery).',
+      adminNotes: req.body.adminNotes,
     });
-    await order.save();
-
-    notifyOrderEvent({ user: order.buyer, order, eventType: 'BALANCE_UNLOCKED' });
+    const buyer = await User.findById(order.buyer);
+    notifyOrderEvent({ user: buyer, order, eventType: 'BALANCE_UNLOCKED' });
     res.json({ order });
   } catch (err) {
     next(err);
@@ -182,23 +208,12 @@ router.patch('/orders/:id/status', async (req, res, next) => {
     if (!allowed.includes(status)) {
       return res.status(400).json({ error: 'Invalid status transition.' });
     }
-    const order = await Order.findById(req.params.id);
-    if (!order) return res.status(404).json({ error: 'Order not found.' });
-
-    order.status = status;
-    if (adminNotes !== undefined) order.adminNotes = adminNotes;
-    // Ensure 90% is unlocked if moved to DELIVERED
-    if (status === 'DELIVERED' && !order.balancePayment.unlocked) {
-      order.balancePayment.unlocked = true;
-      order.balancePayment.unlockedAt = new Date();
-      if (order.balancePayment.status === 'LOCKED') order.balancePayment.status = 'PENDING';
-    }
-    order.auditLog.push({
-      action: `STATUS_${status}`,
+    const { order } = await Order.transitionStatus({
+      orderId: req.params.id,
+      status,
+      adminNotes,
       actor: req.user.email,
-      note: adminNotes || `Order marked ${status}`,
     });
-    await order.save();
     res.json({ order });
   } catch (err) {
     next(err);
@@ -214,31 +229,16 @@ router.post('/orders/:id/cancel-decision', async (req, res, next) => {
     if (!['APPROVED', 'REJECTED'].includes(decision)) {
       return res.status(400).json({ error: 'Decision must be APPROVED or REJECTED.' });
     }
-    const order = await Order.findById(req.params.id).populate('buyer');
-    if (!order) return res.status(404).json({ error: 'Order not found.' });
-
-    order.cancelRequest.status = decision;
-    order.cancelRequest.resolvedAt = new Date();
-    order.cancelRequest.adminNote = adminNote;
-
-    if (decision === 'APPROVED') {
-      order.status = 'CANCELLED';
-      for (const item of order.items) {
-        await Product.findByIdAndUpdate(item.product, { $inc: { stockQty: item.quantity } });
-      }
-    } else {
-      order.status = order.balancePayment.unlocked ? 'CONFIRMED' : 'PENDING_ADMIN_APPROVAL';
-    }
-
-    order.auditLog.push({
-      action: `CANCEL_${decision}`,
+    const order = await Order.resolveCancelRequest({
+      orderId: req.params.id,
+      decision,
       actor: req.user.email,
-      note: adminNote || `Cancellation ${decision}`,
+      adminNote,
     });
-    await order.save();
+    const buyer = order.buyer ? await User.findById(order.buyer) : null;
 
     notifyOrderEvent({
-      user: order.buyer,
+      user: buyer,
       order,
       eventType: 'CANCEL_UPDATED',
       extraNote: adminNote,
@@ -258,31 +258,16 @@ router.post('/orders/:id/return-decision', async (req, res, next) => {
     if (!['APPROVED', 'REJECTED'].includes(decision)) {
       return res.status(400).json({ error: 'Decision must be APPROVED or REJECTED.' });
     }
-    const order = await Order.findById(req.params.id).populate('buyer');
-    if (!order) return res.status(404).json({ error: 'Order not found.' });
-
-    order.returnRequest.status = decision;
-    order.returnRequest.resolvedAt = new Date();
-    order.returnRequest.adminNote = adminNote;
-
-    if (decision === 'APPROVED') {
-      order.status = 'RETURNED';
-      for (const item of order.items) {
-        await Product.findByIdAndUpdate(item.product, { $inc: { stockQty: item.quantity } });
-      }
-    } else {
-      order.status = order.paymentStatus === 'PAID_IN_FULL' ? 'COMPLETED' : 'DELIVERED';
-    }
-
-    order.auditLog.push({
-      action: `RETURN_${decision}`,
+    const order = await Order.resolveReturnRequest({
+      orderId: req.params.id,
+      decision,
       actor: req.user.email,
-      note: adminNote || `Return ${decision}`,
+      adminNote,
     });
-    await order.save();
+    const buyer = order.buyer ? await User.findById(order.buyer) : null;
 
     notifyOrderEvent({
-      user: order.buyer,
+      user: buyer,
       order,
       eventType: 'RETURN_UPDATED',
       extraNote: adminNote,
@@ -297,53 +282,28 @@ router.post('/orders/:id/return-decision', async (req, res, next) => {
  * POST /api/admin/orders/:id/refund
  * Processes Razorpay refund for cancelled/returned order
  */
-router.post('/orders/:id/refund', async (req, res, next) => {
+router.post('/orders/:id/refund', paymentLimiter, validate(refundRequestSchema), async (req, res, next) => {
   try {
     const order = await Order.findById(req.params.id).populate('buyer');
     if (!order) return res.status(404).json({ error: 'Order not found.' });
-
-    const maxRefundable =
-      (order.advancePayment.status === 'PAID' ? order.advancePayment.amount : 0) +
-      (order.balancePayment.status === 'PAID' ? order.balancePayment.amount : 0);
-
-    const refundAmount = Number(req.body.amount || maxRefundable);
-    if (refundAmount <= 0 || refundAmount > maxRefundable) {
-      return res.status(400).json({
-        error: `Refund amount must be between ₹1 and collected amount ₹${maxRefundable}.`,
-      });
+    const reserved = await Order.reserveRefund({ orderId: order._id, amount: req.body.amount, note: req.body.note, actor: req.user.email });
+    for (const intent of reserved.outcome.plan) {
+      try {
+        const rzpRefund = await createRazorpayRefund({
+          paymentId: intent.paymentId, amountInr: intent.amount,
+          notes: { orderNumber: order.orderNumber, paymentLeg: intent.paymentLeg, reason: req.body.note || 'Admin refund', refundIntentId: intent.intentId },
+        });
+        await Order.updateRefundIntent({ intentId: intent.intentId, providerRefund: rzpRefund });
+      } catch (providerError) {
+        // A timeout is ambiguous; keep the intent locked for reconciliation instead of resubmitting.
+        const definiteClientRejection = Number(providerError.statusCode) >= 400 && Number(providerError.statusCode) < 500;
+        await Order.updateRefundIntent({ intentId: intent.intentId, status: definiteClientRejection ? 'FAILED' : 'UNKNOWN', error: providerError.message });
+        throw providerError;
+      }
     }
-
-    const paymentId =
-      order.balancePayment.razorpayPaymentId || order.advancePayment.razorpayPaymentId;
-
-    const rzpRefund = await createRazorpayRefund({
-      paymentId,
-      amountInr: refundAmount,
-      notes: { orderNumber: order.orderNumber, reason: req.body.note || 'Admin refund' },
-    });
-
-    order.refund = {
-      status: 'PROCESSED',
-      amount: refundAmount,
-      razorpayRefundId: rzpRefund.id,
-      processedAt: new Date(),
-      note: req.body.note || 'Refund processed by Admin',
-    };
-    order.paymentStatus = refundAmount >= maxRefundable ? 'REFUNDED' : 'PARTIALLY_REFUNDED';
-    order.auditLog.push({
-      action: 'REFUND_PROCESSED',
-      actor: req.user.email,
-      note: `Refunded ₹${refundAmount} (Ref: ${rzpRefund.id})`,
-    });
-    await order.save();
-
-    notifyOrderEvent({
-      user: order.buyer,
-      order,
-      eventType: 'REFUND_PROCESSED',
-      extraNote: order.refund.note,
-    });
-    res.json({ order });
+    const updated = await Order.findById(req.params.id).populate('buyer');
+    notifyOrderEvent({ user: updated.buyer, order: updated, eventType: 'REFUND_PROCESSED', extraNote: req.body.note || 'Refund submitted to Razorpay.' });
+    return res.json({ order: updated });
   } catch (err) {
     next(err);
   }
@@ -378,11 +338,7 @@ router.post('/products', validate(productSchema), async (req, res, next) => {
 
 router.put('/products/:id', validate(productSchema), async (req, res, next) => {
   try {
-    const product = await Product.findByIdAndUpdate(req.params.id, req.body, {
-      new: true,
-      runValidators: true,
-    });
-    if (!product) return res.status(404).json({ error: 'Product not found.' });
+    const product = await Product.updateCatalogItem(req.params.id, req.body);
     res.json({ product });
   } catch (err) {
     next(err);
@@ -391,9 +347,8 @@ router.put('/products/:id', validate(productSchema), async (req, res, next) => {
 
 router.delete('/products/:id', async (req, res, next) => {
   try {
-    const product = await Product.findByIdAndDelete(req.params.id);
-    if (!product) return res.status(404).json({ error: 'Product not found.' });
-    res.json({ message: 'Product deleted permanently.' });
+    const product = await Product.updateCatalogItem(req.params.id, { isActive: false });
+    res.json({ message: 'Product archived from the storefront.' });
   } catch (err) {
     next(err);
   }
@@ -436,16 +391,13 @@ router.get('/users', async (_req, res, next) => {
   }
 });
 
-router.patch('/users/:id/toggle', async (req, res, next) => {
+router.patch('/users/:id/activation', validate(z.object({ isActive: z.boolean() })), async (req, res, next) => {
   try {
-    const user = await User.findById(req.params.id);
-    if (!user || user.role === 'admin') {
+    const user = await User.setActivation(req.params.id, req.body.isActive);
+    if (!user) {
       return res.status(404).json({ error: 'Buyer not found.' });
     }
-    user.isActive = !user.isActive;
-    if (!user.isActive) user.tokenVersion = (user.tokenVersion || 0) + 1;
-    await user.save();
-    res.json({ user: { id: user._id, isActive: user.isActive } });
+    res.json({ user });
   } catch (err) {
     next(err);
   }

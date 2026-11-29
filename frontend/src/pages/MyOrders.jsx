@@ -11,10 +11,12 @@ export default function MyOrders() {
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [loadError, setLoadError] = useState('');
 
-  // Balance payment modal state
+  // Payment modal state
   const [activeOrder, setActiveOrder] = useState(null);
   const [rzpData, setRzpData] = useState(null);
+  const [activePaymentLeg, setActivePaymentLeg] = useState('balance');
 
   // Cancel / Return modal state
   const [actionModal, setActionModal] = useState(null); // { type: 'cancel'|'return', order }
@@ -24,6 +26,9 @@ export default function MyOrders() {
     try {
       const { data } = await api.get('/orders/my');
       setOrders(data.orders || []);
+      setLoadError('');
+    } catch (e) {
+      setLoadError(e.response?.data?.error || 'Could not load your orders. Please refresh and try again.');
     } finally {
       setLoading(false);
     }
@@ -36,6 +41,7 @@ export default function MyOrders() {
   const filtered = orders.filter((o) => {
     if (tab === 'ALL') return true;
     if (tab === 'PENDING_APPROVAL') return o.status === 'PENDING_ADMIN_APPROVAL';
+    if (tab === 'UNPAID') return o.status === 'AWAITING_ADVANCE' || o.status === 'EXPIRED';
     if (tab === 'PAY_90') return o.balancePayment.unlocked && o.balancePayment.status !== 'PAID' && !['CANCELLED', 'RETURNED'].includes(o.status);
     if (tab === 'COMPLETED') return o.paymentStatus === 'PAID_IN_FULL';
     if (tab === 'CANCEL_RETURN') return ['CANCEL_REQUESTED', 'CANCELLED', 'RETURN_REQUESTED', 'RETURNED'].includes(o.status);
@@ -47,6 +53,8 @@ export default function MyOrders() {
     setMsg('');
     try {
       const { data } = await api.post(`/orders/${order._id}/create-balance-payment`);
+      if (data.paymentProcessing) { setMsg(data.message); loadOrders(); return; }
+      setActivePaymentLeg('balance');
       setActiveOrder(data.order);
       setRzpData(data.razorpay);
     } catch (e) {
@@ -54,12 +62,24 @@ export default function MyOrders() {
     }
   };
 
+  const startAdvancePayment = async (order) => {
+    setErr(''); setMsg('');
+    try {
+      const { data } = await api.post(`/orders/${order._id}/create-advance-payment`);
+      if (data.paymentProcessing) { setMsg(data.message); loadOrders(); return; }
+      if (data.alreadyPaid) { setMsg('Advance payment is already verified.'); loadOrders(); return; }
+      setActivePaymentLeg('advance');
+      setActiveOrder(data.order);
+      setRzpData(data.razorpay);
+    } catch (e) { setErr(e.response?.data?.error || 'Could not resume advance payment.'); }
+  };
+
   const handleBalanceSuccess = async (payload) => {
     try {
-      await api.post(`/orders/${activeOrder._id}/verify-balance`, payload);
+      await api.post(`/orders/${activeOrder._id}/verify-${activePaymentLeg}`, payload);
       setRzpData(null);
       setActiveOrder(null);
-      setMsg('90% balance payment verified! Your order is now PAID IN FULL and your GST PDF invoice is ready.');
+      setMsg(activePaymentLeg === 'advance' ? 'Advance payment verified. Your order request is with Admin.' : '90% balance payment verified! Your order is now PAID IN FULL and your GST PDF invoice is ready.');
       loadOrders();
     } catch (e) {
       setErr(e.response?.data?.error || 'Balance verification failed.');
@@ -103,6 +123,7 @@ export default function MyOrders() {
         {[
           ['ALL', `All (${orders.length})`],
           ['PENDING_APPROVAL', 'Pending Admin Approval'],
+          ['UNPAID', 'Unpaid / Expired'],
           ['PAY_90', '90% Payment Unlocked'],
           ['COMPLETED', 'Paid in Full'],
           ['CANCEL_RETURN', 'Cancel / Return'],
@@ -120,15 +141,20 @@ export default function MyOrders() {
 
       {loading ? (
         <div className="panel">Loading orders...</div>
+      ) : loadError ? (
+        <div className="alert alert-err" role="alert">{loadError}</div>
       ) : filtered.length === 0 ? (
         <div className="panel">No orders in this category yet.</div>
       ) : (
         filtered.map((o) => {
           const canPay90 =
             o.balancePayment.unlocked &&
+            Number(o.balancePayment.amount) > 0 &&
             o.balancePayment.status !== 'PAID' &&
             !['CANCELLED', 'RETURNED'].includes(o.status);
-          const canCancel = ['PENDING_ADMIN_APPROVAL', 'CONFIRMED'].includes(o.status);
+          const canCancel = ['PENDING_ADMIN_APPROVAL', 'CONFIRMED', 'INVENTORY_REVIEW'].includes(o.status);
+          const canPayAdvance = o.status === 'AWAITING_ADVANCE' && o.advancePayment.status !== 'PAID' && new Date(o.reservationExpiresAt).getTime() > Date.now();
+          const reservationExpired = o.status === 'EXPIRED' || (o.status === 'AWAITING_ADVANCE' && new Date(o.reservationExpiresAt).getTime() <= Date.now());
           const canReturn = ['DELIVERED', 'COMPLETED'].includes(o.status);
 
           return (
@@ -142,9 +168,9 @@ export default function MyOrders() {
                     Placed {new Date(o.createdAt).toLocaleDateString('en-IN')}
                   </span>
                   <span className="chip chip-navy">{o.status.replace(/_/g, ' ')}</span>
-                  {o.refund?.status === 'PROCESSED' && (
-                    <span className="chip chip-ok">
-                      Refunded ₹{o.refund.amount.toLocaleString('en-IN')}
+                  {['PROCESSED', 'PARTIAL', 'PENDING', 'PROCESSING'].includes(o.refund?.status) && (
+                    <span className={`chip ${o.refund.status === 'PROCESSED' ? 'chip-ok' : 'chip-org'}`}>
+                      {o.refund.status === 'PROCESSED' ? 'Refunded' : 'Refund'} ₹{o.refund.amount.toLocaleString('en-IN')} · {o.refund.status}
                     </span>
                   )}
                 </div>
@@ -168,13 +194,15 @@ export default function MyOrders() {
                   borderRadius: 6,
                 }}
               >
-                <span className="chip chip-ok">
-                  10% · ₹{o.advancePayment.amount.toLocaleString('en-IN')} — {o.advancePayment.status} ✓
+                <span className={`chip ${o.advancePayment.status === 'PAID' ? 'chip-ok' : 'chip-org'}`}>
+                  Advance · ₹{o.advancePayment.amount.toLocaleString('en-IN')} — {o.advancePayment.status}
                 </span>
                 <span className="mut">+</span>
-                {o.balancePayment.status === 'PAID' ? (
+                {Number(o.balancePayment.amount) === 0 && o.advancePayment.status === 'PAID' ? (
+                  <span className="chip chip-ok">Balance included in advance</span>
+                ) : o.balancePayment.status === 'PAID' ? (
                   <span className="chip chip-ok">
-                    90% · ₹{o.balancePayment.amount.toLocaleString('en-IN')} — PAID ✓
+                  {o.balancePayment.amount === 0 ? 'Balance included in advance' : `Balance · ₹${o.balancePayment.amount.toLocaleString('en-IN')} — PAID ✓`}
                   </span>
                 ) : o.balancePayment.unlocked ? (
                   <span className="chip chip-org">
@@ -189,6 +217,8 @@ export default function MyOrders() {
 
               {/* Actions */}
               <div className="flex mt-2" style={{ flexWrap: 'wrap' }}>
+                {canPayAdvance && <button type="button" className="btn btn-org btn-sm" onClick={() => startAdvancePayment(o)}>Resume Advance Payment — ₹{o.advancePayment.amount.toLocaleString('en-IN')}</button>}
+                {reservationExpired && <span className="chip">Reservation expired · payment cannot be resumed</span>}
                 {canPay90 && (
                   <button
                     type="button"
@@ -233,12 +263,12 @@ export default function MyOrders() {
         })
       )}
 
-      {/* 90% Balance Razorpay Modal */}
+      {/* Razorpay payment modal */}
       <RazorpayModal
         open={Boolean(rzpData && activeOrder)}
-        title="90% Balance Payment"
-        subtitle={`Order ${activeOrder?.orderNumber || ''} · Approved by Admin`}
-        amountInr={activeOrder?.balancePayment?.amount}
+        title={activePaymentLeg === 'advance' ? 'Advance Payment' : '90% Balance Payment'}
+        subtitle={`Order ${activeOrder?.orderNumber || ''}${activePaymentLeg === 'balance' ? ' · Approved by Admin' : ''}`}
+        amountInr={activePaymentLeg === 'advance' ? activeOrder?.advancePayment?.amount : activeOrder?.balancePayment?.amount}
         orderTotalInr={activeOrder?.grandTotal}
         razorpayData={rzpData}
         buyer={user}

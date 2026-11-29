@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/client';
+import { quantityIncrement } from '../../context/CartContext';
 
 const CATEGORIES = [
   'Rice & Grains',
@@ -19,6 +20,7 @@ const EMPTY_PRODUCT = {
   unit: 'kg',
   packSize: '50 kg bag',
   moq: 100,
+  quantityIncrement: 50,
   basePrice: 100,
   priceSlabs: [
     { minQty: 100, maxQty: 499, price: 100 },
@@ -36,6 +38,17 @@ const EMPTY_PRODUCT = {
   isActive: true,
 };
 
+const getRefundableAmount = (order) => {
+  const collected =
+    (order.advancePayment.status === 'PAID' ? order.advancePayment.amount : 0) +
+    (order.balancePayment.status === 'PAID' ? order.balancePayment.amount : 0);
+  const refunds = order.refunds || [];
+  const refunded = refunds
+    .filter((refund) => String(refund.status).toLowerCase() !== 'failed')
+    .reduce((sum, refund) => sum + Number(refund.amount || 0), 0);
+  return Math.max(0, collected - refunded - (refunds.length ? 0 : Number(order.refund?.amount || 0)));
+};
+
 export default function AdminDashboard() {
   const [tab, setTab] = useState('orders');
   const [kpis, setKpis] = useState(null);
@@ -46,6 +59,7 @@ export default function AdminDashboard() {
 
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [busyBuyers, setBusyBuyers] = useState(() => new Set());
 
   // Product Editor Modal
   const [editingProduct, setEditingProduct] = useState(null); // null | product form object
@@ -127,18 +141,20 @@ export default function AdminDashboard() {
   };
 
   const processRefund = async (order) => {
-    const collected =
-      (order.advancePayment.status === 'PAID' ? order.advancePayment.amount : 0) +
-      (order.balancePayment.status === 'PAID' ? order.balancePayment.amount : 0);
-    if (!window.confirm(`Process Razorpay refund of ₹${collected.toLocaleString('en-IN')} for ${order.orderNumber}?`)) {
+    const refundable = getRefundableAmount(order);
+    if (refundable < 1) {
+      setErr('This order has no remaining refundable payment.');
+      return;
+    }
+    if (!window.confirm(`Process Razorpay refund of ₹${refundable.toLocaleString('en-IN')} for ${order.orderNumber}?`)) {
       return;
     }
     try {
       await api.post(`/admin/orders/${order._id}/refund`, {
-        amount: collected,
+        amount: refundable,
         note: 'Full refund processed via Admin Dashboard',
       });
-      flash(`Refund of ₹${collected.toLocaleString('en-IN')} processed! Buyer notified.`);
+      flash(`Refund of ₹${refundable.toLocaleString('en-IN')} submitted. Buyer will be notified.`);
       loadAll();
     } catch (e) {
       setErr(e.response?.data?.error || 'Refund failed.');
@@ -149,6 +165,7 @@ export default function AdminDashboard() {
     setIsNewProduct(false);
     setEditingProduct({
       ...prod,
+      quantityIncrement: quantityIncrement(prod),
       priceSlabs: prod.priceSlabs.map((s) => ({ ...s })),
     });
   };
@@ -164,6 +181,7 @@ export default function AdminDashboard() {
     const payload = {
       ...editingProduct,
       moq: Number(editingProduct.moq),
+      quantityIncrement: Number(editingProduct.quantityIncrement || 1),
       basePrice: Number(editingProduct.basePrice),
       gstRate: Number(editingProduct.gstRate),
       stockQty: Number(editingProduct.stockQty),
@@ -190,10 +208,10 @@ export default function AdminDashboard() {
   };
 
   const deleteProduct = async (prod) => {
-    if (!window.confirm(`Permanently delete "${prod.name}"?`)) return;
+    if (!window.confirm(`Archive "${prod.name}" from the storefront? Historical orders and reviews will remain available.`)) return;
     try {
       await api.delete(`/admin/products/${prod._id}`);
-      flash(`Deleted ${prod.name}.`);
+      flash(`Archived ${prod.name} from the storefront.`);
       loadAll();
     } catch (e) {
       setErr(e.response?.data?.error || 'Delete failed.');
@@ -217,10 +235,23 @@ export default function AdminDashboard() {
     }
   };
 
-  const toggleBuyer = async (userId) => {
-    await api.patch(`/admin/users/${userId}/toggle`);
-    flash('Buyer account status updated.');
-    loadAll();
+  const toggleBuyer = async (userId, isActive) => {
+    if (busyBuyers.has(userId)) return;
+    setBusyBuyers((current) => new Set(current).add(userId));
+    setErr('');
+    try {
+      await api.patch(`/admin/users/${userId}/activation`, { isActive: !isActive });
+      flash('Buyer account status updated.');
+      await loadAll();
+    } catch (e) {
+      setErr(e.response?.data?.error || 'Could not update buyer account status. Please try again.');
+    } finally {
+      setBusyBuyers((current) => {
+        const next = new Set(current);
+        next.delete(userId);
+        return next;
+      });
+    }
   };
 
   return (
@@ -244,11 +275,11 @@ export default function AdminDashboard() {
       {kpis && (
         <div className="grid-4 mb-2">
           <div className="panel">
-            <div className="mut" style={{ fontSize: 11.5 }}>TOTAL ORDER GMV</div>
+            <div className="mut" style={{ fontSize: 11.5 }}>PAID ORDER GMV</div>
             <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--navy)' }}>
               ₹{kpis.totalGmv.toLocaleString('en-IN')}
             </div>
-            <div className="mut" style={{ fontSize: 11 }}>{kpis.totalOrders} total orders</div>
+            <div className="mut" style={{ fontSize: 11 }}>{kpis.paidGmvOrders} paid orders · {kpis.totalOrders} total orders</div>
           </div>
           <div className="panel">
             <div className="mut" style={{ fontSize: 11.5 }}>COLLECTED (RAZORPAY)</div>
@@ -436,7 +467,8 @@ export default function AdminDashboard() {
                             </button>
                           </>
                         )}
-                        {['CANCELLED', 'RETURNED'].includes(o.status) && o.refund?.status !== 'PROCESSED' && (
+                        {['CANCELLED', 'RETURNED', 'INVENTORY_REVIEW'].includes(o.status) && getRefundableAmount(o) >= 1 &&
+                          !['PROCESSED', 'PROCESSING', 'PENDING', 'UNKNOWN', 'SUBMITTING'].includes(o.refund?.status) && (
                           <button
                             type="button"
                             className="btn btn-org btn-sm"
@@ -517,7 +549,7 @@ export default function AdminDashboard() {
                           Edit
                         </button>
                         <button type="button" className="btn btn-sm" onClick={() => deleteProduct(p)}>
-                          Delete
+                          Archive
                         </button>
                       </div>
                     </td>
@@ -671,8 +703,8 @@ export default function AdminDashboard() {
                     </span>
                   </td>
                   <td>
-                    <button type="button" className="btn btn-sm" onClick={() => toggleBuyer(u._id)}>
-                      {u.isActive ? 'Suspend' : 'Activate'}
+                    <button type="button" className="btn btn-sm" disabled={busyBuyers.has(u._id)} onClick={() => toggleBuyer(u._id, u.isActive)}>
+                      {busyBuyers.has(u._id) ? 'Saving…' : u.isActive ? 'Suspend' : 'Activate'}
                     </button>
                   </td>
                 </tr>
@@ -765,6 +797,17 @@ export default function AdminDashboard() {
                     required
                     value={editingProduct.moq}
                     onChange={(e) => setEditingProduct({ ...editingProduct, moq: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="label">Order Increment ({editingProduct.unit})</label>
+                  <input
+                    type="number"
+                    className="input"
+                    min="1"
+                    required
+                    value={editingProduct.quantityIncrement || 1}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, quantityIncrement: e.target.value })}
                   />
                 </div>
                 <div>

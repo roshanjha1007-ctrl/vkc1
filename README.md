@@ -1,6 +1,6 @@
-# BulkSetu — Production MERN B2B E-Commerce Platform
+# BulkSetu — B2B E-Commerce Platform
 
-A deployable **MongoDB + Express + React + Node.js** B2B wholesale marketplace built 1-to-1 from the BulkSetu wireframe (excluding delivery tracking, coupons/promo codes, and WhatsApp).
+A **PostgreSQL + Express + React + Node.js** B2B wholesale marketplace (excluding delivery tracking, coupons/promo codes, and WhatsApp).
 
 ## Key Features
 - **10/90 Split Payment via Razorpay**: Buyers pay **10% upfront** via Razorpay to submit an order request to Admin. Once Admin approves the order in the Admin Dashboard, the **90% balance payment unlocks** so the buyer can pay **before or after delivery**.
@@ -18,10 +18,10 @@ A deployable **MongoDB + Express + React + Node.js** B2B wholesale marketplace b
 cd backend
 cp .env.example .env
 ```
-Edit `backend/.env` to add your real credentials when ready for production:
-- `MONGO_URI` — MongoDB Atlas or local MongoDB URI
+Edit `backend/.env` for local development. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` to non-placeholder values before running the seed command.
+- `DATABASE_URL` — PostgreSQL connection string
 - `JWT_SECRET` — strong 64-character random string
-- `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` (set `RAZORPAY_MOCK_MODE=false` for live Razorpay)
+- `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` (mock payments are for development only)
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (Nodemailer email credentials)
 - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` (Twilio SMS credentials)
 
@@ -40,16 +40,26 @@ npm install
 npm run dev
 ```
 Open `http://localhost:5173`.
+Vite proxies `/api` to backend port `5000` by default; set `VITE_BACKEND_PORT` only when running the local backend on a different port.
 
-### Default Seeded Accounts (change immediately in production)
-- **Admin**: `admin@bulksetu.in` / `Admin@BulkSetu2026!`
-- **Demo Buyer**: `orders@guptatraders.in` / `Buyer@BulkSetu2026!`
+The seed command requires explicit admin credentials and does not create a demo buyer. Production seeding disables legacy demo accounts if they exist.
 
 ## Production Deployment (Docker Compose)
 ```bash
-cp backend/.env.example backend/.env
-# Edit backend/.env with production secrets & live keys
+# Create backend/.env from backend/.env.example and set PostgreSQL, JWT,
+# Razorpay live keys, webhook secret, FRONTEND_URL, ADMIN_EMAIL and ADMIN_PASSWORD.
+# Production rejects mock Razorpay configuration.
 docker compose up -d --build
 docker compose exec backend npm run seed
 ```
 The frontend + Nginx reverse proxy will be live on port `80` (place behind Cloudflare or Let's Encrypt TLS for HTTPS).
+
+### Deployment assumptions for security and payment recovery
+
+- Keep the backend on the private Compose network; only Nginx publishes a host port. Compose sets `TRUST_PROXY_HOPS=1` because exactly one Nginx hop connects to Express. If another trusted proxy is inserted, update this value to the actual trusted hop count and keep the backend unreachable directly from the internet.
+- The browser uses the same origin for the SPA and `/api`; the JWT remains an HttpOnly cookie and unsafe cookie-authenticated requests also require the signed `bs_csrf` token header. Do not split the API onto an unrelated site without revisiting cookie and CSRF configuration.
+- TLS terminates at the external HTTPS edge. Nginx sends HSTS with frontend responses; ensure the edge preserves that response header and redirects HTTP to HTTPS. CSP allows the Razorpay checkout script, frames, and API hosts used by the payment modal.
+- PostgreSQL startup performs additive `CREATE TABLE/INDEX IF NOT EXISTS` setup for checkout idempotency and webhook recovery. These structures are not created until the backend connects; deployment must use the intended database. No migration or seed command is run as part of the remediation verification.
+- Razorpay webhook receipts are persisted before acknowledgment and retried by the backend worker. Admins can inspect unresolved webhook events and run refund reconciliation from the admin API; ambiguous refunds stay locked until provider state is found or manually reviewed.
+
+To run database integration tests, create a disposable **local** PostgreSQL database (for example, `createdb bulksetu_test_local`) and then run `TEST_DATABASE_URL=postgresql://USER:PASSWORD@localhost:5432/bulksetu_test_local TEST_DATABASE_DISPOSABLE=true npm test` from `backend`. The test harness rejects non-loopback hosts, requires the explicit disposable-database opt-in, uses a unique temporary schema, and drops only that schema afterward. Drop the disposable database separately with `dropdb bulksetu_test_local` when finished. Never set these variables to production or shared application databases.

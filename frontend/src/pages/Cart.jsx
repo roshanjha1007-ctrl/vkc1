@@ -1,18 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../api/client';
-import { useCart, resolveClientSlabPrice } from '../context/CartContext';
+import { useCart, resolveClientSlabPrice, quantityIncrement } from '../context/CartContext';
 
 export default function Cart() {
   const { items, updateQty, removeFromCart } = useCart();
   const navigate = useNavigate();
   const [preview, setPreview] = useState(null);
+  const [previewError, setPreviewError] = useState('');
 
   useEffect(() => {
     if (items.length === 0) {
       setPreview(null);
+      setPreviewError('');
       return;
     }
+    setPreview(null);
+    setPreviewError('');
     api
       .post('/orders/preview', {
         items: items.map((i) => ({ productId: i.product._id, quantity: i.quantity })),
@@ -20,7 +24,7 @@ export default function Cart() {
         deliverySpeed: 'standard',
       })
       .then((r) => setPreview(r.data.summary))
-      .catch(() => {});
+      .catch((e) => setPreviewError(e.response?.data?.error || 'Could not validate current stock and pricing.'));
   }, [items]);
 
   if (items.length === 0) {
@@ -49,6 +53,7 @@ export default function Cart() {
           <h1 className="dk mb-2" style={{ fontSize: 20, fontWeight: 900 }}>
             My Cart ({items.length} bulk items)
           </h1>
+          {previewError && <div className="alert alert-err" role="alert">{previewError}</div>}
           <div className="panel" style={{ padding: 0, overflowX: 'auto' }}>
             <table className="table">
               <thead>
@@ -63,8 +68,9 @@ export default function Cart() {
               </thead>
               <tbody>
                 {items.map(({ product, quantity }) => {
+                  const step = quantityIncrement(product);
                   const rate = resolveClientSlabPrice(product, quantity);
-                  const line = Math.round(rate * quantity * 100) / 100;
+                  const line = Number.isFinite(rate) ? Math.round(rate * quantity * 100) / 100 : 0;
                   return (
                     <tr key={product._id}>
                       <td>
@@ -80,7 +86,7 @@ export default function Cart() {
                           <button
                             type="button"
                             className="btn btn-sm"
-                            onClick={() => updateQty(product._id, quantity - 50)}
+                            onClick={() => updateQty(product._id, quantity - step)}
                           >
                             −
                           </button>
@@ -89,20 +95,21 @@ export default function Cart() {
                             className="input"
                             style={{ width: 82, textAlign: 'center' }}
                             min={product.moq}
+                            step={step}
                             value={quantity}
                             onChange={(e) => updateQty(product._id, Number(e.target.value))}
                           />
                           <button
                             type="button"
                             className="btn btn-sm"
-                            onClick={() => updateQty(product._id, quantity + 50)}
+                            onClick={() => updateQty(product._id, quantity + step)}
                           >
                             +
                           </button>
                         </div>
                       </td>
                       <td>
-                        <b>₹{rate}</b>/{product.unit}
+                        <b>{Number.isFinite(rate) ? `₹${rate}` : 'Unavailable'}</b>/{product.unit}
                       </td>
                       <td>{product.gstRate}%</td>
                       <td style={{ textAlign: 'right', fontWeight: 800 }} className="dk">

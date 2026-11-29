@@ -5,15 +5,17 @@ import api from '../api/client';
 export default function InvoicePage() {
   const { id } = useParams();
   const [order, setOrder] = useState(null);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get(`/orders/${id}`).then((r) => setOrder(r.data.order)).catch(() => {});
+    api.get(`/orders/${id}`).then((r) => setOrder(r.data.order)).catch((e) => setError(e.response?.data?.error || 'Could not load this invoice.'));
   }, [id]);
 
   if (!order) {
     return (
       <div className="container mt-3">
-        <div className="panel">Loading GST Tax Invoice...</div>
+        <div className={error ? 'alert alert-err' : 'panel'} role={error ? 'alert' : undefined}>{error || 'Loading GST Tax Invoice...'}</div>
+        {error && <Link to="/orders" className="btn btn-navy mt-1">Back to My Orders</Link>}
       </div>
     );
   }

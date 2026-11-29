@@ -5,12 +5,19 @@
  */
 
 const round2 = (num) => Math.round((Number(num) + Number.EPSILON) * 100) / 100;
+const { inspectPriceSlabs } = require('./priceSlabs');
 
 /**
  * Resolves unit price from a product's quantity priceSlabs.
  * Slabs are sorted descending by minQty so the highest qualifying slab wins.
  */
 function resolveSlabPrice(product, quantity) {
+  const issues = inspectPriceSlabs(product.priceSlabs || [], Number(product.moq));
+  if (issues.length) {
+    const err = new Error(`Product ${product.name || product.sku || ''} has invalid pricing configuration: ${issues[0]}`);
+    err.statusCode = 409;
+    throw err;
+  }
   const slabs = [...(product.priceSlabs || [])].sort((a, b) => b.minQty - a.minQty);
   for (const slab of slabs) {
     const meetsMin = quantity >= slab.minQty;

@@ -7,6 +7,7 @@ export default function Navbar() {
   const { user, logout } = useAuth();
   const { count } = useCart();
   const [query, setQuery] = useState('');
+  const [actionError, setActionError] = useState('');
   const navigate = useNavigate();
 
   const onSearch = (e) => {
@@ -64,7 +65,10 @@ export default function Navbar() {
                     Admin Panel
                   </Link>
                 )}
-                <button type="button" className="btn btn-sm" onClick={logout}>
+                <button type="button" className="btn btn-sm" onClick={async () => {
+                  setActionError('');
+                  try { await logout(); } catch { setActionError('Logout failed. Please try again.'); }
+                }}>
                   Logout
                 </button>
               </>
@@ -79,6 +83,7 @@ export default function Navbar() {
           </div>
         </div>
       </header>
+      {actionError && <div className="container alert alert-err" role="alert">{actionError}</div>}
 
       <nav className="navrow">
         <div className="container navrow-inner">

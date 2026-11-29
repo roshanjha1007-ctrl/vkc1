@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const { z } = require('zod');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
+const User = require('../models/User');
 const StoreSettings = require('../models/StoreSettings');
 const { protect } = require('../middleware/auth');
 const { paymentLimiter } = require('../middleware/security');
@@ -10,11 +11,16 @@ const validate = require('../middleware/validate');
 const { calculateOrderTotals } = require('../utils/gstCalculator');
 const {
   createRazorpayOrder,
-  verifyPaymentSignature,
+  findRazorpayOrderByReceipt,
+  verifyCapturedPayment,
   verifyWebhookSignature,
 } = require('../utils/razorpay');
 const { notifyOrderEvent } = require('../utils/notifications');
 const { streamGstInvoicePdf } = require('../utils/pdfInvoice');
+const { INDIAN_STATES_AND_UTS } = require('../utils/india');
+const { getQuantityIncrement } = require('../utils/priceSlabs');
+const { hashRequest, validateIdempotencyKey } = require('../utils/idempotency');
+const WebhookEvent = require('../models/WebhookEvent');
 
 const router = express.Router();
 
@@ -34,7 +40,7 @@ const createOrderSchema = z.object({
     line1: z.string().min(4).max(250),
     landmark: z.string().max(120).optional().default(''),
     city: z.string().min(2).max(80),
-    state: z.string().min(2).max(80),
+    state: z.enum(INDIAN_STATES_AND_UTS),
     pincode: z.string().regex(/^[1-9][0-9]{5}$/, 'Invalid 6-digit Indian pincode'),
     gstin: z.string().max(15).optional().default(''),
   }),
@@ -52,7 +58,7 @@ const previewSchema = z.object({
       })
     )
     .min(1),
-  buyerState: z.string().optional().default('Maharashtra'),
+  buyerState: z.enum(INDIAN_STATES_AND_UTS).optional().default('Maharashtra'),
   deliverySpeed: z.enum(['standard', 'express']).optional().default('standard'),
 });
 
@@ -67,34 +73,102 @@ const reasonSchema = z.object({
   reason: z.string().min(5, 'Please provide a clear reason (min 5 chars)').max(500),
 });
 
+function formatExistingRazorpayOrder(orderId, amountInr) {
+  return {
+    id: orderId,
+    amount: Math.round(Number(amountInr) * 100),
+    currency: 'INR',
+    mockMode: String(orderId).startsWith('order_mock_'),
+    keyId: process.env.RAZORPAY_KEY_ID || '',
+  };
+}
+
+async function startOrResumePayment({ orderId, buyerId, leg }) {
+  const { order, outcome } = await Order.beginPaymentIntent({ orderId, buyerId, leg });
+  const payment = leg === 'advance' ? order.advancePayment : order.balancePayment;
+  if (outcome.kind === 'PAID') return { order, razorpay: null, alreadyPaid: true };
+  if (outcome.kind === 'EXISTING') {
+    return { order, razorpay: formatExistingRazorpayOrder(payment.razorpayOrderId, payment.amount) };
+  }
+  if (outcome.kind === 'IN_PROGRESS') return { order, processing: true };
+
+  if (outcome.kind === 'RECONCILE') {
+    let providerOrder;
+    try {
+      providerOrder = await findRazorpayOrderByReceipt(outcome.intent.receipt);
+    } catch {
+      return { order, processing: true, reconciliationRequired: true };
+    }
+    if (!providerOrder) return { order, processing: true, reconciliationRequired: true };
+    await Order.attachPaymentProviderOrder({ orderId, leg, intentId: outcome.intent.id, providerOrder });
+    return { order: await Order.findById(orderId), razorpay: formatExistingRazorpayOrder(providerOrder.id, payment.amount) };
+  }
+
+  let providerOrder;
+  try {
+    providerOrder = await createRazorpayOrder({
+      amountInr: outcome.amount,
+      receipt: outcome.intent.receipt,
+      notes: {
+        orderNumber: order.orderNumber,
+        leg: leg === 'advance' ? 'ADVANCE_10_PERCENT' : 'BALANCE_90_PERCENT',
+        buyerId: String(buyerId),
+        paymentIntentId: outcome.intent.id,
+      },
+    });
+  } catch (err) {
+    await Order.markPaymentIntentUnknown({ orderId, leg, intentId: outcome.intent.id, error: err.message });
+    return { order: await Order.findById(orderId), processing: true, reconciliationRequired: true };
+  }
+  try {
+    await Order.attachPaymentProviderOrder({ orderId, leg, intentId: outcome.intent.id, providerOrder });
+    return { order: await Order.findById(orderId), razorpay: providerOrder };
+  } catch (err) {
+    if (err.code === 'ORDER_STATE_CHANGED') throw err;
+    await Order.markPaymentIntentUnknown({ orderId, leg, intentId: outcome.intent.id, error: err.message });
+    return { order: await Order.findById(orderId), processing: true, reconciliationRequired: true };
+  }
+}
+
 async function loadAndValidateLineItems(itemsInput, checkStock = true) {
-  const ids = itemsInput.map((i) => i.productId);
+  const quantities = new Map();
+  for (const item of itemsInput) {
+    quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
+  }
+  const ids = [...quantities.keys()];
   const products = await Product.find({ _id: { $in: ids }, isActive: true });
   const productMap = new Map(products.map((p) => [String(p._id), p]));
 
   const lineInputs = [];
-  for (const item of itemsInput) {
-    const product = productMap.get(item.productId);
+  for (const [productId, quantity] of quantities) {
+    const product = productMap.get(productId);
     if (!product) {
       const err = new Error('One or more products are unavailable.');
       err.statusCode = 400;
       throw err;
     }
-    if (item.quantity < product.moq) {
+    if (quantity < product.moq) {
       const err = new Error(
         `Minimum order quantity (MOQ) for ${product.name} is ${product.moq} ${product.unit}.`
       );
       err.statusCode = 400;
       throw err;
     }
-    if (checkStock && item.quantity > product.stockQty) {
+    const quantityIncrement = getQuantityIncrement(product);
+    if ((quantity - product.moq) % quantityIncrement !== 0) {
+      const err = new Error(`Quantity for ${product.name} must increase in packs of ${quantityIncrement} ${product.unit} from its MOQ of ${product.moq}.`);
+      err.statusCode = 400;
+      throw err;
+    }
+    const availableStock = Number(product.stockQty) - Number(product.reservedQty || 0);
+    if (checkStock && quantity > availableStock) {
       const err = new Error(
-        `Insufficient stock for ${product.name}. Available: ${product.stockQty} ${product.unit}.`
+        `Insufficient stock for ${product.name}. Available: ${Math.max(0, availableStock)} ${product.unit}.`
       );
       err.statusCode = 400;
       throw err;
     }
-    lineInputs.push({ product, quantity: item.quantity });
+    lineInputs.push({ product, quantity });
   }
   return lineInputs;
 }
@@ -106,7 +180,7 @@ async function loadAndValidateLineItems(itemsInput, checkStock = true) {
 router.post('/preview', validate(previewSchema), async (req, res, next) => {
   try {
     const settings = await StoreSettings.getSettings();
-    const lineInputs = await loadAndValidateLineItems(req.body.items, false);
+    const lineInputs = await loadAndValidateLineItems(req.body.items, true);
     const summary = calculateOrderTotals(
       lineInputs,
       req.body.buyerState,
@@ -126,8 +200,15 @@ router.post('/preview', validate(previewSchema), async (req, res, next) => {
  */
 router.post('/', protect, paymentLimiter, validate(createOrderSchema), async (req, res, next) => {
   try {
+    const idempotencyKey = req.get('Idempotency-Key');
+    if (!validateIdempotencyKey(idempotencyKey)) {
+      return res.status(400).json({ error: 'A valid Idempotency-Key header is required for checkout.' });
+    }
+    const requestHash = hashRequest(req.body);
     const settings = await StoreSettings.getSettings();
-    const lineInputs = await loadAndValidateLineItems(req.body.items, true);
+    // The row-locked reservation below is authoritative; checking available stock here
+    // would reject a retry whose original order already reserved that stock.
+    const lineInputs = await loadAndValidateLineItems(req.body.items, false);
 
     const calc = calculateOrderTotals(
       lineInputs,
@@ -136,18 +217,31 @@ router.post('/', protect, paymentLimiter, validate(createOrderSchema), async (re
       settings
     );
 
+    const claim = await Order.beginCheckoutRequest({ buyerId: req.user._id, key: idempotencyKey, requestHash });
+    if (claim.status === 'COMPLETED') {
+      const order = await Order.findById(claim.orderId);
+      if (!order || String(order.buyer) !== String(req.user._id)) {
+        return res.status(409).json({ error: 'The prior checkout result needs reconciliation.' });
+      }
+      return res.json({ order, razorpay: claim.responseData?.razorpay });
+    }
+    if (claim.status !== 'STARTED') {
+      return res.status(409).json({ error: 'Checkout with this key is already being processed. Retry shortly with the same key.' });
+    }
+
     const seq = `${Date.now().toString().slice(-5)}${crypto.randomInt(10, 99)}`;
     const year = new Date().getFullYear();
     const orderNumber = `BS-${year}-${seq}`;
     const invoiceNumber = `${settings.invoicePrefix || 'BS/26/'}${seq}`;
 
-    const rzpOrder = await createRazorpayOrder({
-      amountInr: calc.advanceAmount,
-      receipt: `${orderNumber}-ADV`,
-      notes: { orderNumber, leg: 'ADVANCE_10_PERCENT', buyerId: String(req.user._id) },
-    });
+    try {
+      const rzpOrder = await createRazorpayOrder({
+        amountInr: calc.advanceAmount,
+        receipt: `${orderNumber}-ADV`,
+        notes: { orderNumber, leg: 'ADVANCE_10_PERCENT', buyerId: String(req.user._id) },
+      });
 
-    const order = await Order.create({
+      const order = await Order.createWithInventoryReservation({
       orderNumber,
       invoiceNumber,
       buyer: req.user._id,
@@ -194,12 +288,36 @@ router.post('/', protect, paymentLimiter, validate(createOrderSchema), async (re
           note: `Awaiting ${calc.advancePercent}% advance payment of ₹${calc.advanceAmount}`,
         },
       ],
-    });
+      }, 20, {
+        buyerId: req.user._id,
+        key: idempotencyKey,
+        requestHash,
+        responseData: { razorpay: rzpOrder },
+      });
 
-    res.status(201).json({
-      order,
-      razorpay: rzpOrder,
-    });
+      return res.status(201).json({ order, razorpay: rzpOrder });
+    } catch (err) {
+      await Order.failCheckoutRequest({ buyerId: req.user._id, key: idempotencyKey, requestHash });
+      throw err;
+    }
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/create-advance-payment', protect, paymentLimiter, async (req, res, next) => {
+  try {
+    const result = await startOrResumePayment({ orderId: req.params.id, buyerId: req.user._id, leg: 'advance' });
+    if (result.alreadyPaid) return res.json({ order: result.order, alreadyPaid: true });
+    if (result.processing) {
+      return res.status(202).json({
+        order: result.order,
+        paymentProcessing: true,
+        reconciliationRequired: Boolean(result.reconciliationRequired),
+        message: 'The payment order is being reconciled. Refresh this order shortly before retrying.',
+      });
+    }
+    return res.json({ order: result.order, razorpay: result.razorpay });
   } catch (err) {
     next(err);
   }
@@ -222,40 +340,36 @@ router.post(
         return res.status(403).json({ error: 'Forbidden.' });
       }
       if (order.advancePayment.status === 'PAID') {
+        if (order.advancePayment.razorpayPaymentId !== req.body.razorpayPaymentId) {
+          return res.status(409).json({ error: 'A different captured advance payment is already recorded; contact support for reconciliation.' });
+        }
         return res.json({ order, message: 'Advance already verified.' });
       }
       if (order.advancePayment.razorpayOrderId !== req.body.razorpayOrderId) {
         return res.status(400).json({ error: 'Razorpay order ID mismatch.' });
       }
 
-      const valid = verifyPaymentSignature(req.body);
+      const valid = await verifyCapturedPayment({
+        ...req.body,
+        expectedAmountInr: order.advancePayment.amount,
+      });
       if (!valid) {
         return res.status(400).json({ error: 'Invalid payment signature.' });
       }
 
-      // Deduct stock atomically
-      for (const item of order.items) {
-        await Product.findByIdAndUpdate(item.product, {
-          $inc: { stockQty: -item.quantity, soldCount: item.quantity },
-        });
-      }
-
-      order.advancePayment.status = 'PAID';
-      order.advancePayment.razorpayPaymentId = req.body.razorpayPaymentId;
-      order.advancePayment.razorpaySignature = req.body.razorpaySignature;
-      order.advancePayment.method = req.body.method;
-      order.advancePayment.paidAt = new Date();
-      order.paymentStatus = 'ADVANCE_PAID';
-      order.status = 'PENDING_ADMIN_APPROVAL';
-      order.auditLog.push({
-        action: 'ADVANCE_PAID',
+      const result = await Order.recordAdvancePayment({
+        orderId: order._id,
+        payment: req.body,
         actor: req.user.email,
-        note: `10% advance (₹${order.advancePayment.amount}) verified. Request sent to Admin.`,
       });
-      await order.save();
-
-      notifyOrderEvent({ user: req.user, order, eventType: 'ADVANCE_PAID' });
-      res.json({ order });
+      if (!result.alreadyPaid) {
+        if (!result.inventoryReview) notifyOrderEvent({ user: req.user, order: result.order, eventType: 'ADVANCE_PAID' });
+      }
+      res.status(result.inventoryReview ? 202 : 200).json({
+        order: result.order,
+        ...(result.inventoryReview ? { inventoryReview: true, message: 'Payment received. Inventory is unavailable; our team must reconcile this order.' } : {}),
+        ...(result.alreadyPaid ? { message: 'Advance already verified.' } : {}),
+      });
     } catch (err) {
       next(err);
     }
@@ -268,34 +382,17 @@ router.post(
  */
 router.post('/:id/create-balance-payment', protect, paymentLimiter, async (req, res, next) => {
   try {
-    const order = await Order.findById(req.params.id);
-    if (!order) return res.status(404).json({ error: 'Order not found.' });
-    if (String(order.buyer) !== String(req.user._id)) {
-      return res.status(403).json({ error: 'Forbidden.' });
-    }
-    if (!order.balancePayment.unlocked) {
-      return res.status(400).json({
-        error: '90% balance payment is locked until Admin approves your order request.',
+    const result = await startOrResumePayment({ orderId: req.params.id, buyerId: req.user._id, leg: 'balance' });
+    if (result.alreadyPaid) return res.json({ order: result.order, alreadyPaid: true });
+    if (result.processing) {
+      return res.status(202).json({
+        order: result.order,
+        paymentProcessing: true,
+        reconciliationRequired: Boolean(result.reconciliationRequired),
+        message: 'The payment order is being reconciled. Refresh this order shortly before retrying.',
       });
     }
-    if (order.balancePayment.status === 'PAID') {
-      return res.status(400).json({ error: '90% balance is already paid.' });
-    }
-    if (['CANCELLED', 'RETURNED'].includes(order.status)) {
-      return res.status(400).json({ error: 'Cannot pay for a cancelled or returned order.' });
-    }
-
-    const rzpOrder = await createRazorpayOrder({
-      amountInr: order.balancePayment.amount,
-      receipt: `${order.orderNumber}-BAL`,
-      notes: { orderNumber: order.orderNumber, leg: 'BALANCE_90_PERCENT', buyerId: String(req.user._id) },
-    });
-
-    order.balancePayment.razorpayOrderId = rzpOrder.id;
-    order.balancePayment.status = 'PENDING';
-    await order.save();
-
-    res.json({ order, razorpay: rzpOrder });
+    return res.json({ order: result.order, razorpay: result.razorpay });
   } catch (err) {
     next(err);
   }
@@ -321,35 +418,32 @@ router.post(
         return res.status(400).json({ error: '90% payment is not unlocked yet.' });
       }
       if (order.balancePayment.status === 'PAID') {
+        if (order.balancePayment.razorpayPaymentId !== req.body.razorpayPaymentId) {
+          return res.status(409).json({ error: 'A different captured balance payment is already recorded; contact support for reconciliation.' });
+        }
         return res.json({ order, message: 'Balance already verified.' });
       }
       if (order.balancePayment.razorpayOrderId !== req.body.razorpayOrderId) {
         return res.status(400).json({ error: 'Razorpay order ID mismatch.' });
       }
 
-      const valid = verifyPaymentSignature(req.body);
+      const valid = await verifyCapturedPayment({
+        ...req.body,
+        expectedAmountInr: order.balancePayment.amount,
+      });
       if (!valid) {
         return res.status(400).json({ error: 'Invalid payment signature.' });
       }
 
-      order.balancePayment.status = 'PAID';
-      order.balancePayment.razorpayPaymentId = req.body.razorpayPaymentId;
-      order.balancePayment.razorpaySignature = req.body.razorpaySignature;
-      order.balancePayment.method = req.body.method;
-      order.balancePayment.paidAt = new Date();
-      order.paymentStatus = 'PAID_IN_FULL';
-      if (order.status === 'DELIVERED') {
-        order.status = 'COMPLETED';
-      }
-      order.auditLog.push({
-        action: 'BALANCE_PAID',
+      const result = await Order.recordBalancePayment({
+        orderId: order._id,
+        payment: req.body,
         actor: req.user.email,
-        note: `90% balance (₹${order.balancePayment.amount}) verified. Order Paid in Full.`,
       });
-      await order.save();
-
-      notifyOrderEvent({ user: req.user, order, eventType: 'BALANCE_PAID' });
-      res.json({ order });
+      if (!result.alreadyPaid) {
+        notifyOrderEvent({ user: req.user, order: result.order, eventType: 'BALANCE_PAID' });
+      }
+      res.json({ order: result.order, ...(result.alreadyPaid ? { message: 'Balance already verified.' } : {}) });
     } catch (err) {
       next(err);
     }
@@ -360,13 +454,20 @@ router.post(
  * POST /api/orders/webhook/razorpay
  * Production webhook verification endpoint
  */
-router.post('/webhook/razorpay', async (req, res) => {
-  const sig = req.headers['x-razorpay-signature'];
-  const rawBody = req.rawBody || JSON.stringify(req.body);
-  if (!verifyWebhookSignature(rawBody, sig)) {
-    return res.status(400).json({ error: 'Invalid webhook signature' });
+router.post('/webhook/razorpay', async (req, res, next) => {
+  try {
+    const sig = req.headers['x-razorpay-signature'];
+    const rawBody = req.rawBody || JSON.stringify(req.body);
+    if (!verifyWebhookSignature(rawBody, sig)) {
+      return res.status(400).json({ error: 'Invalid webhook signature' });
+    }
+
+    const id = await WebhookEvent.enqueue(req.body, rawBody);
+    WebhookEvent.processPending(10).catch((err) => console.error('[Webhook immediate processing] Failed:', err.message));
+    return res.status(202).json({ status: 'PENDING', eventId: id });
+  } catch (err) {
+    next(err);
   }
-  return res.json({ status: 'ok' });
 });
 
 /**
@@ -374,10 +475,7 @@ router.post('/webhook/razorpay', async (req, res) => {
  */
 router.get('/my', protect, async (req, res, next) => {
   try {
-    const orders = await Order.find({
-      buyer: req.user._id,
-      status: { $ne: 'AWAITING_ADVANCE' },
-    })
+    const orders = await Order.find({ buyer: req.user._id })
       .sort({ createdAt: -1 })
       .lean();
     res.json({ orders });
@@ -425,30 +523,12 @@ router.get('/:id/invoice-pdf', protect, async (req, res, next) => {
  */
 router.post('/:id/cancel', protect, validate(reasonSchema), async (req, res, next) => {
   try {
-    const order = await Order.findById(req.params.id);
-    if (!order) return res.status(404).json({ error: 'Order not found.' });
-    if (String(order.buyer) !== String(req.user._id)) {
-      return res.status(403).json({ error: 'Forbidden.' });
-    }
-    if (!['PENDING_ADMIN_APPROVAL', 'CONFIRMED'].includes(order.status)) {
-      return res.status(400).json({
-        error: 'Orders can only be cancelled before delivery. Use Return Request for delivered orders.',
-      });
-    }
-
-    order.status = 'CANCEL_REQUESTED';
-    order.cancelRequest = {
-      reason: req.body.reason,
-      requestedAt: new Date(),
-      status: 'PENDING',
-    };
-    order.auditLog.push({
-      action: 'CANCEL_REQUESTED',
+    const { order } = await Order.requestCancel({
+      orderId: req.params.id,
+      buyerId: req.user._id,
       actor: req.user.email,
-      note: req.body.reason,
+      reason: req.body.reason,
     });
-    await order.save();
-
     res.json({ order });
   } catch (err) {
     next(err);
@@ -461,28 +541,12 @@ router.post('/:id/cancel', protect, validate(reasonSchema), async (req, res, nex
  */
 router.post('/:id/return', protect, validate(reasonSchema), async (req, res, next) => {
   try {
-    const order = await Order.findById(req.params.id);
-    if (!order) return res.status(404).json({ error: 'Order not found.' });
-    if (String(order.buyer) !== String(req.user._id)) {
-      return res.status(403).json({ error: 'Forbidden.' });
-    }
-    if (!['DELIVERED', 'COMPLETED'].includes(order.status)) {
-      return res.status(400).json({ error: 'Returns can only be requested on delivered or completed orders.' });
-    }
-
-    order.status = 'RETURN_REQUESTED';
-    order.returnRequest = {
-      reason: req.body.reason,
-      requestedAt: new Date(),
-      status: 'PENDING',
-    };
-    order.auditLog.push({
-      action: 'RETURN_REQUESTED',
+    const { order } = await Order.requestReturn({
+      orderId: req.params.id,
+      buyerId: req.user._id,
       actor: req.user.email,
-      note: req.body.reason,
+      reason: req.body.reason,
     });
-    await order.save();
-
     res.json({ order });
   } catch (err) {
     next(err);

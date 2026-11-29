@@ -5,11 +5,13 @@ import api from '../api/client';
 export default function Categories() {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     api
       .get('/products/categories')
       .then((r) => setCategories(r.data.categories || []))
+      .catch((e) => setError(e.response?.data?.error || 'Could not load categories. Please try again.'))
       .finally(() => setLoading(false));
   }, []);
 
@@ -25,8 +27,12 @@ export default function Categories() {
         <span className="mut">{categories.length} wholesale departments</span>
       </div>
 
-      {loading ? (
+      {error ? (
+        <div className="alert alert-err" role="alert">{error}</div>
+      ) : loading ? (
         <div className="panel">Loading categories...</div>
+      ) : categories.length === 0 ? (
+        <div className="panel">No categories are available right now.</div>
       ) : (
         <div className="grid-3">
           {categories.map((c) => (
