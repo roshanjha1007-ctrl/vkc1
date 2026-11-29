@@ -42,7 +42,9 @@ const helmetMiddleware = helmet({
     directives: {
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'", 'https://checkout.razorpay.com'],
-      frameSrc: ["'self'", 'https://api.razorpay.com'],
+      frameSrc: ["'self'", 'https://api.razorpay.com', 'https://checkout.razorpay.com'],
+      formAction: ["'self'", 'https://api.razorpay.com'],
+      styleSrc: ["'self'", "'unsafe-inline'"],
       imgSrc: ["'self'", 'data:', 'https:'],
       connectSrc: ["'self'", 'https://api.razorpay.com', 'https://lumberjack.razorpay.com'],
     },

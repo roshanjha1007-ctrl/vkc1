@@ -3,6 +3,8 @@ const express = require('express');
 const cookieParser = require('cookie-parser');
 const compression = require('compression');
 const morgan = require('morgan');
+const fs = require('fs');
+const path = require('path');
 
 const { connectDB } = require('./config/db');
 const { pool } = require('./config/db');
@@ -72,9 +74,21 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/admin', adminRoutes);
 
-// 404 handler
+// Render runs the API and built SPA in one web service. Docker Compose continues
+// serving the same bundle through Nginx, so this is active only when dist exists.
+const frontendDist = path.resolve(__dirname, '../frontend/dist');
+const frontendIndex = path.join(frontendDist, 'index.html');
+if (fs.existsSync(frontendIndex)) {
+  app.use(express.static(frontendDist, { maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0 }));
+  app.get('*', (req, res, next) => {
+    if (req.path === '/api' || req.path.startsWith('/api/')) return next();
+    res.sendFile(frontendIndex, (err) => { if (err) next(err); });
+  });
+}
+
+// API and (when no frontend bundle is present) application 404 handler
 app.use((_req, res) => {
-  res.status(404).json({ error: 'API endpoint not found.' });
+  res.status(404).json({ error: 'Endpoint not found.' });
 });
 
 // Global error handler
