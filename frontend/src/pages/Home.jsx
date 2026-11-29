@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/client';
 import ProductCard from '../components/ProductCard';
+import CategoryImage from '../components/CategoryImage';
 
 export default function Home() {
   const [categories, setCategories] = useState([]);
@@ -87,24 +88,9 @@ export default function Home() {
               key={cat.name}
               to={`/products?category=${encodeURIComponent(cat.name)}`}
               className="panel"
-              style={{ padding: 14, textAlign: 'left', transition: 'border-color .15s' }}
+              style={{ padding: 10, textAlign: 'left', transition: 'border-color .15s' }}
             >
-              <div
-                style={{
-                  height: 46,
-                  borderRadius: 6,
-                  background: 'var(--navy-soft)',
-                  color: 'var(--navy)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontWeight: 900,
-                  fontSize: 12,
-                  marginBottom: 8,
-                }}
-              >
-                {cat.name.split(' ')[0].toUpperCase()}
-              </div>
+              <CategoryImage category={cat.name} className="category-image-home" />
               <b className="dk" style={{ fontSize: 13, display: 'block' }}>
                 {cat.name}
               </b>

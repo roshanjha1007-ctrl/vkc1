@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/client';
+import CategoryImage from '../components/CategoryImage';
 
 export default function Categories() {
   const [categories, setCategories] = useState([]);
@@ -37,8 +38,9 @@ export default function Categories() {
         <div className="grid-3">
           {categories.map((c) => (
             <Link key={c.name} to={`/products?category=${encodeURIComponent(c.name)}`} className="pcard">
-              <div className="pcard-thumb" style={{ height: 96 }}>
-                <span style={{ fontSize: 18, fontWeight: 900, color: 'var(--navy)' }}>{c.name}</span>
+              <div className="category-image-wrap">
+                <CategoryImage category={c.name} />
+                <span className="category-image-title">{c.name}</span>
                 <span className="cat-tag">Starting from ₹{c.minPrice}</span>
               </div>
               <div className="pcard-body between">
