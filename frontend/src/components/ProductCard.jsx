@@ -7,6 +7,7 @@ import { createSingleFlight } from '../utils/cartAdd';
 
 export default function ProductCard({ product }) {
   const { addToCart, notifyCartError } = useCart();
+  const [quantity, setQuantity] = useState('1');
   const [pending, setPending] = useState(false);
   const [added, setAdded] = useState(false);
   const addAction = useRef(null);
@@ -19,7 +20,6 @@ export default function ProductCard({ product }) {
   const unavailable = Number(product.stockQty) < Number(product.moq);
 
   const handleAdd = () => {
-    const quantity = product.moq;
     const error = getQuantityValidationError(product, quantity);
     if (error) {
       notifyCartError(error);
@@ -80,6 +80,19 @@ export default function ProductCard({ product }) {
         </div>
         <div className="between mt-1" style={{ marginTop: 'auto', paddingTop: 6 }}>
           <span className="chip">MOQ {product.moq} {product.unit}</span>
+          <label className="quick-quantity">
+            Qty
+            <input
+              type="number"
+              className="input"
+              aria-label={`Quantity for ${product.name}`}
+              min="1"
+              max={product.stockQty}
+              step="1"
+              value={quantity}
+              onChange={(event) => setQuantity(event.target.value)}
+            />
+          </label>
           <button
             type="button"
             className="btn btn-navy btn-sm add-cart-feedback-button"

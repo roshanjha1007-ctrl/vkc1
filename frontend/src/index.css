@@ -170,6 +170,8 @@ button, input, select, textarea { font-family: inherit; }
   padding: 4px 7px; border-radius: 5px; background: #fff; color: var(--org-d);
 }
 .add-cart-feedback-button { transition: background-color .18s ease, transform .18s ease, opacity .18s ease; }
+.quick-quantity { display: inline-flex; align-items: center; gap: 5px; color: var(--mut); font-size: 11px; font-weight: 700; }
+.quick-quantity .input { width: 68px; min-height: 32px; padding: 5px 6px; text-align: center; }
 .add-cart-feedback-button:active:not(:disabled) { transform: scale(.97); }
 .cart-toast { position: fixed; z-index: 1200; right: 20px; bottom: 20px; display: flex; align-items: center; gap: 10px; max-width: min(480px, calc(100vw - 28px)); padding: 13px 14px; border: 1px solid #b7dec7; border-radius: 10px; color: #173b29; background: #f1fbf5; box-shadow: 0 12px 34px rgba(15, 35, 25, .18); animation: cart-toast-enter .2s ease-out both; font-size: 13px; }
 .cart-toast-error { border-color: #f2b8b5; color: #7a211c; background: #fff5f4; }

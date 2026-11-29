@@ -1,74 +1,37 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getProductImage } from '../src/data/categoryImages.js';
+import { readFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { getProductImage, getProductImageCandidates } from '../src/data/categoryImages.js';
 import { addProductToItems, createSingleFlight, getCartCount } from '../src/utils/cartAdd.js';
 
-const affected = [
-  { name: 'Moon Dal', sku: 'BS-MONG-17', slug: 'moong-dal', category: 'Pulses & Dal' },
-  { name: 'Rajma Chitra', sku: 'BS-RAJM-06', slug: 'rajma-chitra', category: 'Pulses & Dal' },
-  { name: 'Urad Dal', sku: 'BS-URAD-05', slug: 'urad-dal', category: 'Pulses & Dal' },
-  { name: 'Soybean Oil', sku: 'BS-SOYO-08', slug: 'soybean-oil', category: 'Edible Oils & Ghee' },
-  { name: 'Refined Sunflower Oil', sku: 'BS-SNFO-10', slug: 'refined-sunflower-oil', category: 'Edible Oils & Ghee' },
-  { name: 'Mustard Oil', sku: 'BS-MSTO-07', slug: 'mustard-oil', category: 'Edible Oils & Ghee' },
-  { name: 'Turmeric Powder', sku: 'BS-TURM-12', slug: 'turmeric-powder', category: 'Spices & Masala' },
-  { name: 'Cumin Seeds (Jeera)', sku: 'BS-JEER-20', slug: 'cumin-seeds-jeera', category: 'Spices & Masala' },
-  { name: 'Red Chilli Powder', sku: 'BS-CHIL-13', slug: 'red-chilli-powder', category: 'Spices & Masala' },
-];
+const frontendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const repositoryRoot = path.resolve(frontendRoot, '..');
+const seedSource = readFileSync(path.join(repositoryRoot, 'backend/seed/seedData.js'), 'utf8');
+const seedProducts = [...seedSource.matchAll(/slug: '([^']+)',\s+images: \[\{ url: '([^']+)' \}\]/g)]
+  .map(([, slug, image]) => ({ slug, image }));
 
-const remainingCatalog = [
-  { name: 'Wheat Atta', sku: 'BS-ATTA-01', category: 'Flour & Besan' },
-  { name: 'Basmati Rice', sku: 'BS-BASM-02', category: 'Rice & Grains' },
-  { name: 'Non-Basmati Rice', sku: 'BS-NBSM-03', category: 'Rice & Grains' },
-  { name: 'Arhar Dal', sku: 'BS-ARHR-04', category: 'Pulses & Dal' },
-  { name: 'Desi Ghee', sku: 'BS-GHEE-09', slug: 'desi-ghee', category: 'Edible Oils & Ghee' },
-  { name: 'Sugar', sku: 'BS-SUGR-11', category: 'Sugar & Salt' },
-  { name: 'Garam Masala', sku: 'BS-GRAM-14', category: 'Spices & Masala' },
-  { name: 'Salt (Iodised)', sku: 'BS-SALT-15', slug: 'salt-iodised', category: 'Sugar & Salt' },
-  { name: 'Chana Dal', sku: 'BS-CHNA-16', category: 'Pulses & Dal' },
-  { name: 'Besan', sku: 'BS-BESN-18', category: 'Flour & Besan' },
-  { name: 'Maida', sku: 'BS-MAID-19', category: 'Flour & Besan' },
-];
+test('every seeded catalog product resolves to a distinct, valid local photograph', () => {
+  assert.equal(seedProducts.length, 20, 'the complete seeded catalog should be checked');
+  const resolved = seedProducts.map(({ slug }) => getProductImage({ slug, images: [] }));
+  assert.equal(new Set(resolved).size, seedProducts.length, 'unrelated products must not share image files');
 
-test('affected catalog products use distinct product photos where sourced and neutral placeholders otherwise', () => {
-  const mapped = affected.map(getProductImage);
-  assert.deepEqual(mapped, [
-    '/images/products/moong-dal.jpg',
-    '/images/products/rajma-chitra.jpg',
-    null,
-    null,
-    null,
-    null,
-    '/images/products/turmeric-powder.jpg',
-    '/images/products/cumin-seeds.jpg',
-    '/images/products/red-chilli-powder.jpg',
-  ]);
-  const assignedProducts = affected.filter((product) => getProductImage(product));
-  assert.equal(new Set(assignedProducts.map(getProductImage)).size, assignedProducts.length);
-  const assigned = affected.map((product, index) => ({ ...product, images: [`/uploads/catalog-${index}.webp`] }));
-  const sources = assigned.map(getProductImage);
-  assert.equal(new Set(sources).size, affected.length);
-  assert.deepEqual(sources, assigned.map((product) => product.images[0]));
-});
-
-test('product image resolver uses database assignments before legacy fallbacks', () => {
-  assert.equal(getProductImage({ slug: 'salt-iodised', images: [{ url: '/uploads/custom-salt.webp' }] }), '/uploads/custom-salt.webp');
-  assert.equal(getProductImage({ slug: 'salt-iodised' }), '/images/categories/salt-product.webp');
-  assert.equal(getProductImage({ slug: 'unknown', category: 'Pulses & Dal' }), null);
-});
-
-test('all catalog seed products avoid generic category images when product images are absent', () => {
-  const products = [...affected, ...remainingCatalog];
-  for (const product of products) {
-    const image = getProductImage(product);
-    if (product.slug === 'desi-ghee') assert.equal(image, '/images/categories/ghee-product.webp');
-    else if (product.slug === 'salt-iodised') assert.equal(image, '/images/categories/salt-product.webp');
-    else if (product.slug === 'moong-dal') assert.equal(image, '/images/products/moong-dal.jpg');
-    else if (product.slug === 'rajma-chitra') assert.equal(image, '/images/products/rajma-chitra.jpg');
-    else if (product.slug === 'turmeric-powder') assert.equal(image, '/images/products/turmeric-powder.jpg');
-    else if (product.slug === 'cumin-seeds-jeera') assert.equal(image, '/images/products/cumin-seeds.jpg');
-    else if (product.slug === 'red-chilli-powder') assert.equal(image, '/images/products/red-chilli-powder.jpg');
-    else assert.equal(image, null, `${product.name} should use the neutral placeholder`);
+  for (const { slug, image } of seedProducts) {
+    assert.equal(getProductImage({ slug, images: [] }), image, `${slug} mapping should match its seed record`);
+    const localFile = path.join(frontendRoot, 'public', image.replace(/^\//, ''));
+    assert.ok(existsSync(localFile), `${slug} image must exist at ${image}`);
+    const bytes = readFileSync(localFile);
+    const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    const webp = bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP';
+    assert.ok(jpeg || webp, `${slug} asset must be a decodable JPEG or WebP file`);
+    assert.ok(getProductImageCandidates({ slug, images: [{ url: '/uploads/missing.webp' }] }).includes(image), `${slug} must fall back to its local photo if its assigned image fails`);
   }
+});
+
+test('existing valid uploaded product images retain precedence over the local catalog photo', () => {
+  assert.equal(getProductImage({ slug: 'salt-iodised', images: [{ url: '/uploads/custom-salt.webp' }] }), '/uploads/custom-salt.webp');
+  assert.equal(getProductImage({ slug: 'unknown', category: 'Pulses & Dal' }), null);
 });
 
 test('cart add respects MOQ/stock, combines duplicate products, and leaves rejected cart unchanged', () => {

@@ -12,23 +12,41 @@ export function getCategoryImage(category) {
 }
 
 const productImages = {
-  'desi-ghee': '/images/categories/ghee-product.webp',
-  'salt-iodised': '/images/categories/salt-product.webp',
-  'moong-dal': '/images/products/moong-dal.jpg',
+  'wheat-atta': '/images/products/wheat-atta.jpg',
+  'basmati-rice': '/images/products/basmati-rice.jpg',
+  'non-basmati-rice': '/images/products/non-basmati-rice.jpg',
+  'arhar-dal': '/images/products/arhar-dal.jpg',
+  'urad-dal': '/images/products/urad-dal.jpg',
   'rajma-chitra': '/images/products/rajma-chitra.jpg',
+  'mustard-oil': '/images/products/mustard-oil.jpg',
+  'soybean-oil': '/images/products/soybean-oil.jpg',
+  'desi-ghee': '/images/products/desi-ghee.webp',
+  'refined-sunflower-oil': '/images/products/refined-sunflower-oil.jpg',
+  sugar: '/images/products/sugar.jpg',
   'turmeric-powder': '/images/products/turmeric-powder.jpg',
-  'cumin-seeds-jeera': '/images/products/cumin-seeds.jpg',
   'red-chilli-powder': '/images/products/red-chilli-powder.jpg',
+  'garam-masala': '/images/products/garam-masala.jpg',
+  'salt-iodised': '/images/products/salt-iodised.webp',
+  'chana-dal': '/images/products/chana-dal.jpg',
+  'moong-dal': '/images/products/moong-dal.jpg',
+  besan: '/images/products/besan.jpg',
+  maida: '/images/products/maida.jpg',
+  'cumin-seeds-jeera': '/images/products/cumin-seeds.jpg',
 };
 
-export function getProductImage(product) {
+export function getProductImageCandidates(product) {
   const assignedImages = Array.isArray(product?.images) ? product.images : [];
-  const assignedImage = assignedImages
+  const assigned = assignedImages
     .map((image) => (typeof image === 'string' ? image : image?.url || image?.src))
-    .find((url) => typeof url === 'string' && url.trim());
-  if (assignedImage) return assignedImage.trim();
+    .filter((url) => typeof url === 'string' && url.trim())
+    .map((url) => url.trim());
   for (const legacyImage of [product?.imageUrl, product?.image]) {
-    if (typeof legacyImage === 'string' && legacyImage.trim()) return legacyImage.trim();
+    if (typeof legacyImage === 'string' && legacyImage.trim()) assigned.push(legacyImage.trim());
   }
-  return productImages[product?.slug] || null;
+  const localProductImage = productImages[product?.slug];
+  return [...new Set([...assigned, localProductImage].filter(Boolean))];
+}
+
+export function getProductImage(product) {
+  return getProductImageCandidates(product)[0] || null;
 }
