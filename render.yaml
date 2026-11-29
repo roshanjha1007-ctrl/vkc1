@@ -11,7 +11,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: FRONTEND_URL
-        value: https://vkc1.onrender.com
+        value: https://vkc1.onrender.com,https://frontend-ivory-mu-16.vercel.app
       - key: TRUST_PROXY_HOPS
         value: "1"
       - key: COOKIE_SECURE

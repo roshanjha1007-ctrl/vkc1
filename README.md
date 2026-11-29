@@ -57,7 +57,7 @@ The frontend + Nginx reverse proxy will be live on port `80` (place behind Cloud
 
 ## Render Deployment
 
-The root `render.yaml` and `Dockerfile` configure a single Docker web service named `vkc1`. The image builds the React app and serves it with the Express API on the same origin, so the production frontend calls `/api` and does not need a separate CORS domain. Render should use the repository root, branch `main`, root `Dockerfile`, and health check `/api/health`.
+The root `render.yaml` and `Dockerfile` configure a single Docker web service named `vkc1`. The image builds the React app and serves it with the Express API on the same origin. The Vercel deployment can also be used: `frontend/vercel.json` proxies `/api/*` to Render and provides SPA fallback; keep `VITE_API_URL` unset or set to `/api` in Vercel. Render's `FRONTEND_URL` allowlist includes both production origins. Render should use the repository root, branch `main`, root `Dockerfile`, and health check `/api/health`.
 
 The Blueprint intentionally does not contain credentials. Set `DATABASE_URL`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` in the Render service Environment. Use the provider's SSL mode. With `sslmode=prefer`, the app establishes TLS but accepts an unverified self-signed certificate if no `DATABASE_SSL_CA_FILE` is supplied; this is a temporary fallback and does not authenticate the database server. Prefer uploading the provider CA as a Render secret file and setting `DATABASE_SSL_CA_FILE` to its path. Keep the existing database and credentials when linking the existing service; do not provision a replacement database or run the seed command as part of deploy.
 
