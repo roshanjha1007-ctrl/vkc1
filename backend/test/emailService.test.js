@@ -16,6 +16,7 @@ test('SMTP email service passes settings to Nodemailer and sends with configured
   let message;
   const service = createEmailService({
     env: smtpEnv,
+    logger: { warn() {}, error() {} },
     createTransport: (options) => {
       transportOptions = options;
       return { sendMail: async (mail) => { message = mail; return { messageId: 'mock-message-id' }; } };
@@ -34,17 +35,20 @@ test('SMTP email service passes settings to Nodemailer and sends with configured
 
 test('SMTP is a no-op when credentials are placeholders', async () => {
   let invoked = false;
-  const service = createEmailService({ env: { SMTP_HOST: 'smtp.gmail.com', SMTP_USER: 'sender@gmail.com', SMTP_PASS: 'your-google-app-password' }, createTransport: () => { invoked = true; } });
+  const service = createEmailService({ env: { SMTP_HOST: 'smtp.gmail.com', SMTP_USER: 'sender@gmail.com', SMTP_PASS: 'your-google-app-password' }, logger: { warn() {}, error() {} }, createTransport: () => { invoked = true; } });
   assert.deepEqual(await service.sendEmail({ to: 'buyer@example.test', subject: 'Order' }), { sent: false, configured: false });
   assert.equal(invoked, false);
 });
 
 test('SMTP send failures are caught and return a safe error code', async () => {
+  const logMessages = [];
   const service = createEmailService({
     env: smtpEnv,
+    logger: { warn() {}, error: (message) => logMessages.push(message) },
     createTransport: () => ({ sendMail: async () => { const error = new Error('contains private connection details'); error.code = 'EAUTH'; throw error; } }),
   });
   assert.deepEqual(await service.sendEmail({ to: 'buyer@example.test', subject: 'Order' }), { sent: false, configured: true, error: 'EAUTH' });
+  assert.deepEqual(logMessages, ['[SMTP] Email delivery failed (EAUTH).']);
 });
 
 test('invalid SMTP ports are caught without leaking settings', async () => {

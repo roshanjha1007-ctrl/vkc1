@@ -2,7 +2,7 @@ const nodemailer = require('nodemailer');
 
 const isPlaceholder = (value) => !value || /PLACEHOLDER|example\.com|replace-me|your-/i.test(value);
 
-function createEmailService({ env = process.env, createTransport = nodemailer.createTransport } = {}) {
+function createEmailService({ env = process.env, createTransport = nodemailer.createTransport, logger = console } = {}) {
   let transporter;
 
   function getTransporter() {
@@ -23,7 +23,10 @@ function createEmailService({ env = process.env, createTransport = nodemailer.cr
   async function sendEmail({ to, subject, html, text }) {
     try {
       const transport = getTransporter();
-      if (!transport) return { sent: false, configured: false };
+      if (!transport) {
+        logger.warn('[SMTP] Email skipped because SMTP credentials are not configured.');
+        return { sent: false, configured: false };
+      }
       const info = await transport.sendMail({
         from: env.SMTP_FROM || env.SMTP_USER,
         to,
@@ -34,7 +37,9 @@ function createEmailService({ env = process.env, createTransport = nodemailer.cr
       return { sent: true, messageId: info.messageId };
     } catch (error) {
       // SMTP errors can include server responses; return only a safe machine code.
-      return { sent: false, configured: true, error: /^[A-Z0-9_]+$/i.test(error.code || '') ? error.code : 'SMTP_SEND_FAILED' };
+      const code = /^[A-Z0-9_]+$/i.test(error.code || '') ? error.code : 'SMTP_SEND_FAILED';
+      logger.error(`[SMTP] Email delivery failed (${code}).`);
+      return { sent: false, configured: true, error: code };
     }
   }
 
