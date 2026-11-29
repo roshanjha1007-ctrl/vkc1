@@ -14,6 +14,10 @@ export function getCategoryImage(category) {
 const productImages = {
   'desi-ghee': '/images/categories/ghee-product.webp',
   'salt-iodised': '/images/categories/salt-product.webp',
+  'moong-dal': '/images/products/moong-dal.jpg',
+  'rajma-chitra': '/images/products/rajma-chitra.jpg',
+  'turmeric-powder': '/images/products/turmeric-powder.jpg',
+  'cumin-seeds-jeera': '/images/products/cumin-seeds.jpg',
 };
 
 export function getProductImage(product) {

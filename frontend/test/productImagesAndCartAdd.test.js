@@ -4,15 +4,15 @@ import { getProductImage } from '../src/data/categoryImages.js';
 import { addProductToItems, createSingleFlight, getCartCount } from '../src/utils/cartAdd.js';
 
 const affected = [
-  { name: 'Moon Dal', sku: 'BS-MONG-17', category: 'Pulses & Dal' },
-  { name: 'Rajma Chitra', sku: 'BS-RAJM-06', category: 'Pulses & Dal' },
-  { name: 'Urad Dal', sku: 'BS-URAD-05', category: 'Pulses & Dal' },
-  { name: 'Soybean Oil', sku: 'BS-SOYO-08', category: 'Edible Oils & Ghee' },
-  { name: 'Refined Sunflower Oil', sku: 'BS-SNFO-10', category: 'Edible Oils & Ghee' },
-  { name: 'Mustard Oil', sku: 'BS-MSTO-07', category: 'Edible Oils & Ghee' },
-  { name: 'Turmeric Powder', sku: 'BS-TURM-12', category: 'Spices & Masala' },
-  { name: 'Cumin Seeds (Jeera)', sku: 'BS-JEER-20', category: 'Spices & Masala' },
-  { name: 'Red Chilli Powder', sku: 'BS-CHIL-13', category: 'Spices & Masala' },
+  { name: 'Moon Dal', sku: 'BS-MONG-17', slug: 'moong-dal', category: 'Pulses & Dal' },
+  { name: 'Rajma Chitra', sku: 'BS-RAJM-06', slug: 'rajma-chitra', category: 'Pulses & Dal' },
+  { name: 'Urad Dal', sku: 'BS-URAD-05', slug: 'urad-dal', category: 'Pulses & Dal' },
+  { name: 'Soybean Oil', sku: 'BS-SOYO-08', slug: 'soybean-oil', category: 'Edible Oils & Ghee' },
+  { name: 'Refined Sunflower Oil', sku: 'BS-SNFO-10', slug: 'refined-sunflower-oil', category: 'Edible Oils & Ghee' },
+  { name: 'Mustard Oil', sku: 'BS-MSTO-07', slug: 'mustard-oil', category: 'Edible Oils & Ghee' },
+  { name: 'Turmeric Powder', sku: 'BS-TURM-12', slug: 'turmeric-powder', category: 'Spices & Masala' },
+  { name: 'Cumin Seeds (Jeera)', sku: 'BS-JEER-20', slug: 'cumin-seeds-jeera', category: 'Spices & Masala' },
+  { name: 'Red Chilli Powder', sku: 'BS-CHIL-13', slug: 'red-chilli-powder', category: 'Spices & Masala' },
 ];
 
 const remainingCatalog = [
@@ -29,8 +29,21 @@ const remainingCatalog = [
   { name: 'Maida', sku: 'BS-MAID-19', category: 'Flour & Besan' },
 ];
 
-test('each of the affected catalog products uses its assignment or a neutral missing-image fallback', () => {
-  assert.deepEqual(affected.map(getProductImage), Array(affected.length).fill(null));
+test('affected catalog products use distinct product photos where sourced and neutral placeholders otherwise', () => {
+  const mapped = affected.map(getProductImage);
+  assert.deepEqual(mapped, [
+    '/images/products/moong-dal.jpg',
+    '/images/products/rajma-chitra.jpg',
+    null,
+    null,
+    null,
+    null,
+    '/images/products/turmeric-powder.jpg',
+    '/images/products/cumin-seeds.jpg',
+    null,
+  ]);
+  const assignedProducts = affected.filter((product) => getProductImage(product));
+  assert.equal(new Set(assignedProducts.map(getProductImage)).size, assignedProducts.length);
   const assigned = affected.map((product, index) => ({ ...product, images: [`/uploads/catalog-${index}.webp`] }));
   const sources = assigned.map(getProductImage);
   assert.equal(new Set(sources).size, affected.length);
@@ -49,6 +62,10 @@ test('all catalog seed products avoid generic category images when product image
     const image = getProductImage(product);
     if (product.slug === 'desi-ghee') assert.equal(image, '/images/categories/ghee-product.webp');
     else if (product.slug === 'salt-iodised') assert.equal(image, '/images/categories/salt-product.webp');
+    else if (product.slug === 'moong-dal') assert.equal(image, '/images/products/moong-dal.jpg');
+    else if (product.slug === 'rajma-chitra') assert.equal(image, '/images/products/rajma-chitra.jpg');
+    else if (product.slug === 'turmeric-powder') assert.equal(image, '/images/products/turmeric-powder.jpg');
+    else if (product.slug === 'cumin-seeds-jeera') assert.equal(image, '/images/products/cumin-seeds.jpg');
     else assert.equal(image, null, `${product.name} should use the neutral placeholder`);
   }
 });

@@ -57,6 +57,12 @@ export function CartProvider({ children }) {
     return { error: '' };
   };
 
+  const notifyCartError = (message) => {
+    setToast({ message, error: true });
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 5000);
+  };
+
   const updateQty = (productId, newQty) => {
     const next = itemsRef.current.map((item) => item.product._id === productId
       ? { ...item, quantity: newQty }
@@ -78,12 +84,12 @@ export function CartProvider({ children }) {
 
   return (
     <CartContext.Provider
-      value={{ items, addToCart, updateQty, removeFromCart, clearCart, count: getCartCount(items) }}
+      value={{ items, addToCart, notifyCartError, updateQty, removeFromCart, clearCart, count: getCartCount(items) }}
     >
       {children}
       {toast && (
-        <div className="cart-toast" role="status" aria-live="polite">
-          <span className="cart-toast-check" aria-hidden="true">✓</span>
+        <div className={`cart-toast${toast.error ? ' cart-toast-error' : ''}`} role={toast.error ? 'alert' : 'status'} aria-live={toast.error ? 'assertive' : 'polite'}>
+          <span className="cart-toast-check" aria-hidden="true">{toast.error ? '!' : '✓'}</span>
           <span>{toast.message}</span>
           <Link to="/cart" onClick={() => setToast(null)}>View cart</Link>
           <button type="button" aria-label="Dismiss notification" onClick={() => setToast(null)}>×</button>
