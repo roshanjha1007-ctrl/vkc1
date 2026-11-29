@@ -1,10 +1,10 @@
 services:
   - type: web
     name: vkc1
-    runtime: node
+    runtime: docker
     branch: main
-    buildCommand: npm run build
-    startCommand: npm start
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /api/health
     autoDeployTrigger: commit
     envVars:
