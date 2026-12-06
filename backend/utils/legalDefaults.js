@@ -1,4 +1,5 @@
 const DEFAULT_DATE = '2026-12-06';
+const LEGAL_POLICY_VERSION = 2;
 
 const VALID_LEGAL_SLUGS = ['terms', 'privacy-policy', 'refund-policy'];
 
@@ -8,6 +9,7 @@ const DEFAULT_LEGAL_PAGES = [
     title: 'Terms & Conditions',
     lastUpdated: DEFAULT_DATE,
     updatedBy: 'system',
+    policyVersion: LEGAL_POLICY_VERSION,
     content: `# Terms & Conditions — BulkSetu Private Limited
 
 **Effective Date:** ${DEFAULT_DATE}  
@@ -29,8 +31,8 @@ BulkSetu operates strictly as a direct single-entity (1P) B2B wholesale platform
 - **No Coupons / Promo Codes:** Wholesale slab pricing already reflects best bulk rates; promotional coupon codes are not supported.
 
 ## 4. Split Payment Terms (Razorpay)
-- **Upfront Advance Payment:** To submit a wholesale order request, buyers pay the configured upfront advance (**10% upfront** under standard wholesale terms, or the exact split percentage displayed at checkout) securely via **Razorpay**.
-- **Admin Approval & Balance Unlock:** Paid advance orders undergo Admin review for stock and dispatch confirmation. Upon approval, the remaining balance (**90% balance** under standard 10/90 terms, or the corresponding remaining balance shown on your order) is unlocked in **My Orders** and may be settled via Razorpay before or after delivery.
+- **Upfront Advance Payment:** To submit a wholesale order request, buyers pay the configured upfront advance (**30% upfront** under standard wholesale terms, or the exact split percentage displayed at checkout) securely via **Razorpay**.
+- **Admin Approval & Balance Unlock:** Paid advance orders undergo Admin review for stock and dispatch confirmation. Upon approval, the remaining balance (**70% balance** under standard 30/70 terms, or the corresponding remaining balance shown on your order) is unlocked in **My Orders** and may be settled via Razorpay before or after delivery.
 - **Inventory Reservation:** Unpaid advance checkout orders reserve inventory temporarily; expired unpaid reservations are automatically released.
 
 ## 5. GST Billing & Tax Invoices
@@ -49,6 +51,7 @@ These Terms & Conditions are governed by the laws of India. Any dispute arising 
     title: 'Privacy Policy (DPDP Act 2023 Compliant)',
     lastUpdated: DEFAULT_DATE,
     updatedBy: 'system',
+    policyVersion: LEGAL_POLICY_VERSION,
     content: `# Privacy Policy — BulkSetu Private Limited
 
 **Last Updated:** ${DEFAULT_DATE}  
@@ -111,6 +114,7 @@ We acknowledge privacy grievances within 48 hours and aim to resolve them within
     title: 'Refund, Cancellation & Dispute Policy',
     lastUpdated: DEFAULT_DATE,
     updatedBy: 'system',
+    policyVersion: LEGAL_POLICY_VERSION,
     content: `# Refund, Cancellation & Dispute Policy — BulkSetu Private Limited
 
 **Last Updated:** ${DEFAULT_DATE}  
@@ -119,7 +123,7 @@ We acknowledge privacy grievances within 48 hours and aim to resolve them within
 We strive for transparent, reliable B2B wholesale fulfillment. This policy outlines how cancellations, returns, disputes, and Razorpay refunds are handled on BulkSetu.
 
 ## 1. Order Cancellation Policy
-- **Free 100% Advance Refund Before Approval/Dispatch:** Buyers may cancel an order directly from **My Orders** prior to Admin approval or dispatch. Once cancelled before approval/dispatch, **100% of your advance payment** (the 10% upfront or configured advance paid via Razorpay) is eligible for a full refund.
+- **Free 100% Advance Refund Before Approval/Dispatch:** Buyers may cancel an order directly from **My Orders** prior to Admin approval or dispatch. Once cancelled before approval/dispatch, **100% of your advance payment** (the 30% upfront or configured advance paid via Razorpay) is eligible for a full refund.
 - Requests submitted after dispatch are reviewed by the BulkSetu Operations team based on transit status.
 
 ## 2. Returns & Quality/Weight Disputes (24–48 Hours)

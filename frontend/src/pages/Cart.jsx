@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { CheckCircle2, X } from 'lucide-react';
 import api from '../api/client';
 import CategoryImage from '../components/CategoryImage';
 import { useCart, resolveClientSlabPrice } from '../context/CartContext';
@@ -161,9 +162,10 @@ export default function Cart() {
                           type="button"
                           className="btn btn-sm"
                           style={{ color: 'var(--err)' }}
+                          aria-label={`Remove ${product.name}`}
                           onClick={() => removeFromCart(product._id)}
                         >
-                          ✕
+                          <X size={14} />
                         </button>
                       </td>
                     </tr>
@@ -178,7 +180,9 @@ export default function Cart() {
                 Fix {quantityErrors.length} quantity issue{quantityErrors.length === 1 ? '' : 's'} to continue
               </span>
             ) : (
-              <span className="chip chip-ok">✓ All items meet MOQ</span>
+              <span className="chip chip-ok">
+                <CheckCircle2 size={13} /> All items meet MOQ
+              </span>
             )}
             <Link to="/products" style={{ color: 'var(--navy)', fontWeight: 700, fontSize: 13 }}>
               + Add more wholesale items

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { Check, CheckCircle2 } from 'lucide-react';
 import api from '../api/client';
 import { getOrderSplitPercentages } from '../utils/paymentSplit';
 
@@ -51,7 +52,7 @@ export default function OrderConfirmation() {
             margin: '0 auto 14px',
           }}
         >
-          ✓
+          <Check size={32} strokeWidth={2.6} />
         </div>
         <h1 style={{ fontSize: 24, fontWeight: 800, color: 'var(--navy)' }}>
           {inventoryReview
@@ -88,7 +89,9 @@ export default function OrderConfirmation() {
             </span>
             <span>
               <b>₹{order.advancePayment.amount.toLocaleString('en-IN')}</b>{' '}
-              <span className="chip chip-ok">PAID ✓</span>
+              <span className="chip chip-ok">
+                PAID <CheckCircle2 size={12} />
+              </span>
             </span>
           </div>
           <div className="between" style={{ padding: '12px 16px', borderBottom: '1px dashed var(--line)' }}>

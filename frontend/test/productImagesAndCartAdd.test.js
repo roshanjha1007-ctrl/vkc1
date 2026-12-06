@@ -31,6 +31,8 @@ test('every seeded catalog product resolves to a distinct, valid local photograp
 
 test('existing valid uploaded product images retain precedence over the local catalog photo', () => {
   assert.equal(getProductImage({ slug: 'salt-iodised', images: [{ url: '/uploads/custom-salt.webp' }] }), '/uploads/custom-salt.webp');
+  assert.equal(getProductImage({ name: 'Soybean Oil' }), '/images/products/soybean-oil.jpg');
+  assert.equal(getProductImage({ name: 'Desi Ghee' }), '/images/products/desi-ghee.webp');
   assert.equal(getProductImage({ slug: 'unknown', category: 'Pulses & Dal' }), null);
 });
 

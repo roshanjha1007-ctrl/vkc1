@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { BadgeCheck, Check, FileText, ShieldCheck, Star, Truck } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useCart, resolveClientSlabPrice } from '../context/CartContext';
@@ -111,9 +112,15 @@ export default function ProductDetail() {
             <div>
               <CategoryImage product={product} className="category-product-detail-image" />
               <div className="grid-3 mt-2" style={{ gap: 8, textAlign: 'center', fontSize: 11, fontWeight: 700, color: 'var(--navy)' }}>
-                <div className="panel-soft" style={{ padding: 10, borderRadius: 8 }}>✔ FSSAI Certified</div>
-                <div className="panel-soft" style={{ padding: 10, borderRadius: 8 }}>✔ GST Tax Invoice</div>
-                <div className="panel-soft" style={{ padding: 10, borderRadius: 8 }}>✔ Direct 1P Dispatch</div>
+                <div className="panel-soft flex" style={{ padding: 10, borderRadius: 8, justifyContent: 'center', gap: 5 }}>
+                  <ShieldCheck size={14} /> FSSAI Certified
+                </div>
+                <div className="panel-soft flex" style={{ padding: 10, borderRadius: 8, justifyContent: 'center', gap: 5 }}>
+                  <FileText size={14} /> GST Tax Invoice
+                </div>
+                <div className="panel-soft flex" style={{ padding: 10, borderRadius: 8, justifyContent: 'center', gap: 5 }}>
+                  <Truck size={14} /> Direct 1P Dispatch
+                </div>
               </div>
             </div>
 
@@ -293,8 +300,11 @@ export default function ProductDetail() {
                 >
                   {addPending
                     ? 'Adding…'
-                    : addSucceeded
-                    ? 'Added ✓'
+                    : addSucceeded ? (
+                        <>
+                          Added <Check size={16} strokeWidth={2.5} />
+                        </>
+                      )
                     : Number(product.stockQty) < Number(product.moq)
                     ? 'Out of Stock'
                     : !priceValid
@@ -330,7 +340,9 @@ export default function ProductDetail() {
           </div>
           <div className="flex mt-2" style={{ flexWrap: 'wrap' }}>
             <span className="chip chip-ok">Direct Seller</span>
-            <span className="chip">{product.ratingAvg || 'New'} ★ ({product.ratingCount})</span>
+            <span className="chip">
+              {product.ratingAvg || 'New'} <Star size={11} fill="currentColor" aria-hidden="true" /> ({product.ratingCount})
+            </span>
           </div>
           <div className="mut mt-2" style={{ fontSize: 12.5, lineHeight: 1.7 }}>
             <b className="dk">Grade:</b> {product.specs?.grade}
@@ -381,11 +393,20 @@ export default function ProductDetail() {
                   <div key={r._id} style={{ padding: '12px 0', borderBottom: '1px dashed var(--line)' }}>
                     <div className="between">
                       <b className="dk">{r.title}</b>
-                      <span className="chip chip-org">{'★'.repeat(r.rating)}</span>
+                      <span className="chip chip-org" aria-label={`${r.rating} out of 5 stars`}>
+                        {Array.from({ length: r.rating }).map((_, idx) => (
+                          <Star key={idx} size={11} fill="currentColor" aria-hidden="true" />
+                        ))}
+                      </span>
                     </div>
-                    <div className="mut" style={{ fontSize: 11.5 }}>
-                      {r.businessName} {r.verifiedPurchase && '· ✓ Verified Buyer'} ·{' '}
-                      {new Date(r.createdAt).toLocaleDateString('en-IN')}
+                    <div className="mut flex" style={{ fontSize: 11.5, gap: 5, flexWrap: 'wrap' }}>
+                      <span>{r.businessName}</span>
+                      {r.verifiedPurchase && (
+                        <span className="flex" style={{ gap: 3, color: 'var(--ok)', fontWeight: 600 }}>
+                          · <BadgeCheck size={13} /> Verified Buyer
+                        </span>
+                      )}
+                      <span>· {new Date(r.createdAt).toLocaleDateString('en-IN')}</span>
                     </div>
                     <p className="mt-1" style={{ fontSize: 13 }}>
                       {r.comment}

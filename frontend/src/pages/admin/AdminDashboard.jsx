@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { X } from 'lucide-react';
 import api from '../../api/client';
 import { useStoreSettings } from '../../context/StoreSettingsContext';
 import MarkdownRenderer from '../../components/MarkdownRenderer';
@@ -1051,8 +1052,8 @@ export default function AdminDashboard() {
               <h3 style={{ color: 'var(--navy)', fontWeight: 800 }}>
                 {isNewProduct ? 'Add Wholesale Product' : `Edit ${editingProduct.name}`}
               </h3>
-              <button type="button" className="btn btn-sm" onClick={() => setEditingProduct(null)}>
-                ✕
+              <button type="button" className="btn btn-sm" aria-label="Close product modal" onClick={() => setEditingProduct(null)}>
+                <X size={14} />
               </button>
             </div>
             <form onSubmit={saveProduct} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -1231,12 +1232,13 @@ export default function AdminDashboard() {
                       <button
                         type="button"
                         className="btn btn-sm"
+                        aria-label="Remove pricing slab"
                         onClick={() => {
                           const next = editingProduct.priceSlabs.filter((_, i) => i !== idx);
                           setEditingProduct({ ...editingProduct, priceSlabs: next });
                         }}
                       >
-                        ✕
+                        <X size={14} />
                       </button>
                     )}
                   </div>

@@ -34,6 +34,29 @@ const productImages = {
   'cumin-seeds-jeera': '/images/products/cumin-seeds.jpg',
 };
 
+const productImagesByName = {
+  'wheat atta': productImages['wheat-atta'],
+  'basmati rice': productImages['basmati-rice'],
+  'non-basmati rice': productImages['non-basmati-rice'],
+  'arhar dal': productImages['arhar-dal'],
+  'urad dal': productImages['urad-dal'],
+  'rajma chitra': productImages['rajma-chitra'],
+  'mustard oil': productImages['mustard-oil'],
+  'soybean oil': productImages['soybean-oil'],
+  'desi ghee': productImages['desi-ghee'],
+  'refined sunflower oil': productImages['refined-sunflower-oil'],
+  sugar: productImages.sugar,
+  'turmeric powder': productImages['turmeric-powder'],
+  'red chilli powder': productImages['red-chilli-powder'],
+  'garam masala': productImages['garam-masala'],
+  'salt (iodised)': productImages['salt-iodised'],
+  'chana dal': productImages['chana-dal'],
+  'moong dal': productImages['moong-dal'],
+  besan: productImages.besan,
+  maida: productImages.maida,
+  'cumin seeds (jeera)': productImages['cumin-seeds-jeera'],
+};
+
 export function getProductImageCandidates(product) {
   const assignedImages = Array.isArray(product?.images) ? product.images : [];
   const assigned = assignedImages
@@ -43,7 +66,8 @@ export function getProductImageCandidates(product) {
   for (const legacyImage of [product?.imageUrl, product?.image]) {
     if (typeof legacyImage === 'string' && legacyImage.trim()) assigned.push(legacyImage.trim());
   }
-  const localProductImage = productImages[product?.slug];
+  const normalizedName = typeof product?.name === 'string' ? product.name.trim().toLowerCase() : '';
+  const localProductImage = productImages[product?.slug] || productImagesByName[normalizedName];
   return [...new Set([...assigned, localProductImage].filter(Boolean))];
 }
 

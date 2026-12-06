@@ -1,5 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  BarChart3,
+  Building2,
+  CheckCircle2,
+  CreditCard,
+  Factory,
+  FileCheck2,
+  FileText,
+  Package,
+  ReceiptIndianRupee,
+  ShieldCheck,
+  Tag,
+  UserPlus,
+  Wallet,
+} from 'lucide-react';
 import api from '../api/client';
 import ProductCard from '../components/ProductCard';
 import CategoryImage from '../components/CategoryImage';
@@ -78,8 +94,16 @@ export default function Home() {
                 Browse Categories
               </Link>
             </div>
-            <div className="mt-2" style={{ fontSize: 12.5, color: '#BFDBFE' }}>
-              ✓ Automated CGST/SGST &amp; IGST Billing &nbsp;·&nbsp; ✓ Tiered Bulk Slab Pricing &nbsp;·&nbsp; ✓ Downloadable PDF Invoices
+            <div className="flex mt-2" style={{ flexWrap: 'wrap', gap: 14, fontSize: 12.5, color: '#BFDBFE' }}>
+              <span className="flex" style={{ gap: 5 }}>
+                <CheckCircle2 size={14} /> Automated CGST/SGST &amp; IGST Billing
+              </span>
+              <span className="flex" style={{ gap: 5 }}>
+                <CheckCircle2 size={14} /> Tiered Bulk Slab Pricing
+              </span>
+              <span className="flex" style={{ gap: 5 }}>
+                <CheckCircle2 size={14} /> Downloadable PDF Invoices
+              </span>
             </div>
           </div>
 
@@ -94,8 +118,8 @@ export default function Home() {
         <div className="panel">
           <div className="between mb-2">
             <h2 style={{ fontSize: 19, fontWeight: 800, color: 'var(--navy)' }}>Shop By Categories</h2>
-            <Link to="/categories" style={{ color: 'var(--navy)', fontWeight: 700, fontSize: 12.5 }}>
-              View All Categories →
+            <Link to="/categories" className="flex" style={{ color: 'var(--navy)', fontWeight: 700, fontSize: 12.5, gap: 4 }}>
+              View All Categories <ArrowRight size={14} />
             </Link>
           </div>
           <div className="grid-6">
@@ -125,8 +149,8 @@ export default function Home() {
           <h2 style={{ fontSize: 21, fontWeight: 800, color: 'var(--navy)' }}>
             Featured — Direct Wholesale Staples
           </h2>
-          <Link to="/products" style={{ color: 'var(--navy)', fontWeight: 700, fontSize: 12.5 }}>
-            View All Products →
+          <Link to="/products" className="flex" style={{ color: 'var(--navy)', fontWeight: 700, fontSize: 12.5, gap: 4 }}>
+            View All Products <ArrowRight size={14} />
           </Link>
         </div>
         <div className="grid-5">
@@ -144,25 +168,27 @@ export default function Home() {
           </h2>
           <div className="grid-5">
             {[
-              ['🏭', 'Direct 1P Supply', 'Fulfilled & invoiced directly by BulkSetu Private Limited'],
-              ['🏷️', 'Tiered Bulk Slabs', 'Automatic quantity-slab pricing with MOQ assurance'],
-              ['📊', 'Live Inventory', 'Real-time stock availability & checkout reservation'],
-              ['🔒', 'Split Razorpay Pay', `Pay ${adv}% advance upfront, ${bal}% after Admin approval`],
-              ['🧾', 'GST Tax Invoices', 'Automated CGST/SGST or IGST calculation & PDF bills'],
-            ].map(([ico, title, desc]) => (
+              { Icon: Factory, title: 'Direct 1P Supply', desc: 'Fulfilled & invoiced directly by BulkSetu Private Limited' },
+              { Icon: Tag, title: 'Tiered Bulk Slabs', desc: 'Automatic quantity-slab pricing with MOQ assurance' },
+              { Icon: BarChart3, title: 'Live Inventory', desc: 'Real-time stock availability & checkout reservation' },
+              { Icon: ShieldCheck, title: 'Split Razorpay Pay', desc: `Pay ${adv}% advance upfront, ${bal}% after Admin approval` },
+              { Icon: FileText, title: 'GST Tax Invoices', desc: 'Automated CGST/SGST or IGST calculation & PDF bills' },
+            ].map(({ Icon, title, desc }) => (
               <div
                 key={title}
                 style={{
                   display: 'flex',
                   alignItems: 'flex-start',
-                  gap: 10,
+                  gap: 11,
                   background: '#FFFFFF',
                   padding: 14,
                   borderRadius: 10,
                   border: '1px solid #DBEAFE',
                 }}
               >
-                <span style={{ fontSize: 22 }}>{ico}</span>
+                <span className="feature-icon-box" aria-hidden="true">
+                  <Icon size={18} strokeWidth={2.1} />
+                </span>
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 12.5, color: 'var(--navy)' }}>{title}</div>
                   <p className="mut" style={{ fontSize: 11.5, marginTop: 3, lineHeight: 1.4 }}>
@@ -182,28 +208,15 @@ export default function Home() {
         </h2>
         <div className="grid-5">
           {[
-            ['1. Register', 'Create your verified B2B buyer account', '👤'],
-            ['2. Pick Bulk Slabs', 'Add items meeting MOQ for slab rates', '📦'],
-            [`3. Pay ${adv}% Advance`, 'Submit order request via Razorpay', '💳'],
-            [`4. Admin Unlocks ${bal}%`, 'Admin confirms stock & unlocks balance', '✅'],
-            ['5. GST PDF Invoice', 'Settle balance & download Tax Invoice', '📄'],
-          ].map(([title, desc, ico]) => (
+            { title: '1. Register', desc: 'Create your verified B2B buyer account', Icon: UserPlus },
+            { title: '2. Pick Bulk Slabs', desc: 'Add items meeting MOQ for slab rates', Icon: Package },
+            { title: `3. Pay ${adv}% Advance`, desc: 'Submit order request via Razorpay', Icon: CreditCard },
+            { title: `4. Admin Unlocks ${bal}%`, desc: 'Admin confirms stock & unlocks balance', Icon: CheckCircle2 },
+            { title: '5. GST PDF Invoice', desc: 'Settle balance & download Tax Invoice', Icon: FileCheck2 },
+          ].map(({ title, desc, Icon }) => (
             <div key={title} className="panel" style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: 16 }}>
-              <div
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: '50%',
-                  background: 'var(--soft-blue)',
-                  color: 'var(--navy)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 18,
-                  flexShrink: 0,
-                }}
-              >
-                {ico}
+              <div className="feature-icon-box feature-icon-box-round" aria-hidden="true">
+                <Icon size={18} strokeWidth={2.1} />
               </div>
               <div>
                 <div style={{ fontWeight: 700, fontSize: 12.5, color: 'var(--navy)' }}>{title}</div>
@@ -216,20 +229,29 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Bottom Navy Stats Banner */}
+      {/* Bottom Navy Sliding Stats Banner */}
       <section className="container">
-        <div className="stats-banner">
-          {[
-            ['Direct 1P', 'BulkSetu Private Limited'],
-            ['20+ SKUs', 'Wholesale Kitchen Staples'],
-            [`${adv} / ${bal}`, 'Flexible Split Payment'],
-            ['100% GST', 'CGST/SGST & IGST PDF Bills'],
-          ].map(([val, lbl]) => (
-            <div key={lbl} className="stats-banner-item">
-              <div className="stats-val">{val}</div>
-              <div className="stats-lbl">{lbl}</div>
-            </div>
-          ))}
+        <div className="stats-banner" aria-label="BulkSetu platform highlights">
+          <div className="stats-banner-track">
+            {[false, true].map((isClone) => (
+              <div key={isClone ? 'clone' : 'primary'} className="stats-banner-group" aria-hidden={isClone || undefined}>
+                {[
+                  { Icon: Building2, val: 'Direct 1P', lbl: 'BulkSetu Private Limited' },
+                  { Icon: Package, val: '20+ SKUs', lbl: 'Wholesale Kitchen Staples' },
+                  { Icon: Wallet, val: `${adv} / ${bal}`, lbl: 'Flexible Split Payment' },
+                  { Icon: ReceiptIndianRupee, val: '100% GST', lbl: 'CGST/SGST & IGST PDF Bills' },
+                ].map(({ Icon, val, lbl }) => (
+                  <div key={`${isClone ? 'c' : 'p'}-${lbl}`} className="stats-banner-item">
+                    <div className="stats-val-row">
+                      <Icon size={22} className="stats-icon" aria-hidden="true" />
+                      <div className="stats-val">{val}</div>
+                    </div>
+                    <div className="stats-lbl">{lbl}</div>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       </section>
     </div>

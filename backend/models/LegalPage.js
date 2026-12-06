@@ -13,6 +13,16 @@ LegalPage.ensureDefaults = async function ensureDefaults() {
     const existing = await LegalPage.findOne({ slug: page.slug });
     if (!existing) {
       await LegalPage.create(page);
+    } else if (
+      existing.updatedBy === 'system' &&
+      (Number(existing.policyVersion || 1) < Number(page.policyVersion || 2) ||
+        /(10%\s*upfront|90%\s*balance|10\/90)/i.test(existing.content || ''))
+    ) {
+      existing.title = page.title;
+      existing.content = page.content;
+      existing.lastUpdated = page.lastUpdated;
+      existing.policyVersion = page.policyVersion;
+      await existing.save();
     }
   }
 };

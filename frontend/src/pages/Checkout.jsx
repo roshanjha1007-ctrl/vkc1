@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Check } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -169,7 +170,9 @@ export default function Checkout() {
       </h1>
 
       <div className="checkout-steps">
-        <div className="checkout-step done">1. Review Cart ✓</div>
+        <div className="checkout-step done flex" style={{ justifyContent: 'center', gap: 5 }}>
+          1. Review Cart <Check size={14} strokeWidth={2.5} />
+        </div>
         <div className="checkout-step active">2. GST &amp; Delivery</div>
         <div className="checkout-step">3. Razorpay Advance Payment</div>
       </div>
@@ -395,15 +398,18 @@ export default function Checkout() {
                 <b>{preview.gstType === 'INTRA_STATE' ? 'Intra-State (CGST + SGST)' : 'Inter-State (IGST)'}</b>
               </div>
 
-              {preview.items.map((it) => (
-                <div key={it.sku} className="checkout-preview-item" style={{ marginBottom: 8 }}>
-                  <CategoryImage item={it} className="category-image-checkout" />
-                  <span className="checkout-preview-name">
-                    {it.name} ({it.quantity} {it.unit})
-                  </span>
-                  <b>₹{it.taxableAmount.toLocaleString('en-IN')}</b>
-                </div>
-              ))}
+              {preview.items.map((it) => {
+                const matchedProduct = items.find((i) => i.product._id === it.product)?.product;
+                return (
+                  <div key={it.sku} className="checkout-preview-item" style={{ marginBottom: 8 }}>
+                    <CategoryImage product={matchedProduct || it} item={it} className="category-image-checkout" />
+                    <span className="checkout-preview-name">
+                      {it.name} ({it.quantity} {it.unit})
+                    </span>
+                    <b>₹{it.taxableAmount.toLocaleString('en-IN')}</b>
+                  </div>
+                );
+              })}
 
               <div style={{ borderTop: '1px dashed var(--line-d)', marginTop: 10, paddingTop: 10 }}>
                 <div className="between" style={{ fontSize: 12.5, marginBottom: 6 }}>

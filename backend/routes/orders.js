@@ -15,7 +15,7 @@ const {
   verifyCapturedPayment,
   verifyWebhookSignature,
 } = require('../utils/razorpay');
-const { notifyOrderEvent } = require('../utils/notifications');
+const { notifyOrderEvent, notifyAdminOrderEvent } = require('../utils/notifications');
 const { streamGstInvoicePdf } = require('../utils/pdfInvoice');
 const { INDIAN_STATES_AND_UTS } = require('../utils/india');
 const { validateOrderLineItems } = require('../utils/quantityValidation');
@@ -332,7 +332,11 @@ router.post(
         actor: req.user.email,
       });
       if (!result.alreadyPaid) {
-        if (!result.inventoryReview) notifyOrderEvent({ user: req.user, order: result.order, eventType: 'ADVANCE_PAID' });
+        if (result.inventoryReview) {
+          notifyAdminOrderEvent({ user: req.user, order: result.order, eventType: 'INVENTORY_REVIEW' }).catch(() => {});
+        } else {
+          notifyOrderEvent({ user: req.user, order: result.order, eventType: 'ADVANCE_PAID' });
+        }
       }
       res.status(result.inventoryReview ? 202 : 200).json({
         order: result.order,
@@ -498,6 +502,7 @@ router.post('/:id/cancel', protect, validate(reasonSchema), async (req, res, nex
       actor: req.user.email,
       reason: req.body.reason,
     });
+    notifyAdminOrderEvent({ user: req.user, order, eventType: 'CANCEL_REQUESTED', extraNote: req.body.reason }).catch(() => {});
     res.json({ order });
   } catch (err) {
     next(err);
@@ -516,6 +521,7 @@ router.post('/:id/return', protect, validate(reasonSchema), async (req, res, nex
       actor: req.user.email,
       reason: req.body.reason,
     });
+    notifyAdminOrderEvent({ user: req.user, order, eventType: 'RETURN_REQUESTED', extraNote: req.body.reason }).catch(() => {});
     res.json({ order });
   } catch (err) {
     next(err);

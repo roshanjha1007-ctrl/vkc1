@@ -12,7 +12,10 @@ test('default legal pages include Terms, DPDP Privacy Policy, and Refund Policy 
 
   assert.match(bySlug.terms.content, /BulkSetu Private Limited/);
   assert.match(bySlug.terms.content, /Gautam Buddha Nagar/);
-  assert.match(bySlug.terms.content, /10% upfront/);
+  assert.match(bySlug.terms.content, /30% upfront/);
+  assert.match(bySlug.terms.content, /70% balance/);
+  assert.match(bySlug.terms.content, /30\/70/);
+  assert.doesNotMatch(bySlug.terms.content, /10% upfront|90% balance|10\/90/);
 
   assert.match(bySlug['privacy-policy'].content, /Data Fiduciary/);
   assert.match(bySlug['privacy-policy'].content, /DPDP Act/);
@@ -22,6 +25,8 @@ test('default legal pages include Terms, DPDP Privacy Policy, and Refund Policy 
 
   assert.match(bySlug['refund-policy'].content, /24–48 hours/);
   assert.match(bySlug['refund-policy'].content, /5–7 business days/);
+  assert.match(bySlug['refund-policy'].content, /30% upfront/);
+  assert.doesNotMatch(bySlug['refund-policy'].content, /10% upfront/);
   assert.match(bySlug['refund-policy'].content, /support@bulksetu\.in/);
   assert.match(bySlug['refund-policy'].content, /\+91 8527552956/);
 });
@@ -29,8 +34,10 @@ test('default legal pages include Terms, DPDP Privacy Policy, and Refund Policy 
 test('GST calculator defaults seller state to Uttar Pradesh (UP=CGST+SGST, out-of-state=IGST)', () => {
   const product = {
     _id: 'p1',
+    slug: 'wheat-atta',
     sku: 'BS-TEST-1',
     name: 'Wheat Atta',
+    images: [{ url: '/images/products/wheat-atta.jpg' }],
     packSize: '50 kg',
     unit: 'kg',
     moq: 10,
@@ -43,6 +50,8 @@ test('GST calculator defaults seller state to Uttar Pradesh (UP=CGST+SGST, out-o
   assert.equal(intra.totalCgst, 25);
   assert.equal(intra.totalSgst, 25);
   assert.equal(intra.totalIgst, 0);
+  assert.equal(intra.items[0].slug, 'wheat-atta');
+  assert.deepEqual(intra.items[0].images, [{ url: '/images/products/wheat-atta.jpg' }]);
 
   const inter = calculateOrderTotals([{ product, quantity: 10 }], 'Maharashtra', 'standard', {});
   assert.equal(inter.gstType, 'INTER_STATE');

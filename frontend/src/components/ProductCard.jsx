@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Check, Plus, Star } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import CategoryImage from './CategoryImage';
 import { getQuantityValidationError } from '../utils/quantityValidation';
@@ -79,7 +80,15 @@ export default function ProductCard({ product }) {
         <div className="flex mut" style={{ fontSize: 11.5 }}>
           <span>GST {product.gstRate}%</span>
           <span>·</span>
-          <span>{product.ratingCount > 0 ? `${product.ratingAvg} ★ (${product.ratingCount})` : 'Wholesale Grade'}</span>
+          <span>
+            {product.ratingCount > 0 ? (
+              <span className="flex" style={{ gap: 3 }}>
+                {product.ratingAvg} <Star size={12} fill="currentColor" aria-hidden="true" /> ({product.ratingCount})
+              </span>
+            ) : (
+              'Wholesale Grade'
+            )}
+          </span>
         </div>
 
         <div className="between" style={{ marginTop: 'auto', paddingTop: 10, borderTop: '1px solid var(--line)' }}>
@@ -110,7 +119,19 @@ export default function ProductCard({ product }) {
             disabled={unavailable || pending}
             onClick={handleAdd}
           >
-            {unavailable ? 'Out of Stock' : pending ? 'Adding…' : added ? 'Added ✓' : '+ Add to Cart'}
+            {unavailable ? (
+              'Out of Stock'
+            ) : pending ? (
+              'Adding…'
+            ) : added ? (
+              <>
+                Added <Check size={14} strokeWidth={2.5} />
+              </>
+            ) : (
+              <>
+                <Plus size={14} strokeWidth={2.4} /> Add to Cart
+              </>
+            )}
           </button>
         </div>
       </div>

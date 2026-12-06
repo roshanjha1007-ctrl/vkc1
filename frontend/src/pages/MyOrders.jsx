@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { CheckCircle2, X } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { getOrderSplitPercentages } from '../utils/paymentSplit';
@@ -238,7 +239,7 @@ export default function MyOrders() {
                   <span className="chip chip-ok">Balance included in advance</span>
                 ) : o.balancePayment.status === 'PAID' ? (
                   <span className="chip chip-ok">
-                    {balancePercent}% Balance · ₹{o.balancePayment.amount.toLocaleString('en-IN')} — PAID ✓
+                    {balancePercent}% Balance · ₹{o.balancePayment.amount.toLocaleString('en-IN')} — PAID <CheckCircle2 size={12} />
                   </span>
                 ) : o.balancePayment.unlocked ? (
                   <span className="chip chip-org">
@@ -323,8 +324,8 @@ export default function MyOrders() {
                 {actionModal.type === 'cancel' ? 'Cancel Order Request' : 'Return / Dispute Request'} —{' '}
                 {actionModal.order.orderNumber}
               </h3>
-              <button type="button" className="btn btn-sm" onClick={() => setActionModal(null)}>
-                ✕
+              <button type="button" className="btn btn-sm" aria-label="Close modal" onClick={() => setActionModal(null)}>
+                <X size={14} />
               </button>
             </div>
             <p className="mut mb-2" style={{ fontSize: 12 }}>

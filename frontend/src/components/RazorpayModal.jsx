@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { X } from 'lucide-react';
 import { BulkSetuLogo } from './BrandMark';
 
 /**
@@ -90,8 +91,8 @@ export default function RazorpayModal({
               <div style={{ fontSize: 11, color: '#BFDBFE' }}>BulkSetu Private Limited</div>
             </div>
           </div>
-          <button type="button" className="btn btn-sm" onClick={onClose} disabled={processing}>
-            ✕
+          <button type="button" className="btn btn-sm" aria-label="Close payment modal" onClick={onClose} disabled={processing}>
+            <X size={14} />
           </button>
         </div>
 

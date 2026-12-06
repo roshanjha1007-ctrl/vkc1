@@ -75,8 +75,10 @@ function calculateOrderTotals(lineInputs, buyerState, deliverySpeed, settings) {
 
     return {
       product: product._id,
+      slug: product.slug || '',
       sku: product.sku,
       name: product.name,
+      images: Array.isArray(product.images) ? product.images : [],
       packSize: product.packSize,
       unit: product.unit,
       hsnCode: product.hsnCode,

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowRight, ChevronRight, Factory, FileText, Headphones, LayoutGrid, ShieldCheck, Tag } from 'lucide-react';
 import api from '../api/client';
 import CategoryImage from '../components/CategoryImage';
 import { useStoreSettings } from '../context/StoreSettingsContext';
@@ -78,13 +79,16 @@ export default function Categories() {
                   }}
                 >
                   <span>{c.name}</span>
-                  <span className="mut">›</span>
+                  <ChevronRight size={14} className="mut" />
                 </Link>
               ))}
               <Link
                 to="/products"
                 style={{
-                  display: 'block',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
                   padding: '12px 16px',
                   fontSize: 12.5,
                   fontWeight: 700,
@@ -93,7 +97,7 @@ export default function Categories() {
                   textAlign: 'center',
                 }}
               >
-                ⊞ View All Products
+                <LayoutGrid size={14} /> View All Products
               </Link>
             </div>
           </aside>
@@ -116,8 +120,8 @@ export default function Categories() {
                     <span className="mut" style={{ fontSize: 12 }}>
                       {c.count} wholesale products
                     </span>
-                    <span style={{ color: 'var(--navy)', fontWeight: 700, fontSize: 12.5 }}>
-                      View Products <span style={{ color: 'var(--org)' }}>→</span>
+                    <span className="flex" style={{ color: 'var(--navy)', fontWeight: 700, fontSize: 12.5, gap: 4 }}>
+                      View Products <ArrowRight size={14} style={{ color: 'var(--org)' }} />
                     </span>
                   </div>
                 </Link>
@@ -131,14 +135,16 @@ export default function Categories() {
       <div className="panel mt-4">
         <div className="grid-5" style={{ gap: 14 }}>
           {[
-            ['🏭', 'Direct 1P Supply', 'BulkSetu Private Limited'],
-            ['🏷️', 'Best Bulk Prices', 'Tiered slab discounts'],
-            ['🔒', 'Secure Payments', 'Razorpay PCI-DSS gateway'],
-            ['🧾', 'GST Tax Invoices', 'CGST/SGST & IGST PDF'],
-            ['🎧', 'Dedicated Support', settings.supportPhone],
-          ].map(([ico, title, sub]) => (
+            { Icon: Factory, title: 'Direct 1P Supply', sub: 'BulkSetu Private Limited' },
+            { Icon: Tag, title: 'Best Bulk Prices', sub: 'Tiered slab discounts' },
+            { Icon: ShieldCheck, title: 'Secure Payments', sub: 'Razorpay PCI-DSS gateway' },
+            { Icon: FileText, title: 'GST Tax Invoices', sub: 'CGST/SGST & IGST PDF' },
+            { Icon: Headphones, title: 'Dedicated Support', sub: settings.supportPhone },
+          ].map(({ Icon, title, sub }) => (
             <div key={title} className="flex" style={{ gap: 10 }}>
-              <span style={{ fontSize: 22 }}>{ico}</span>
+              <span className="feature-icon-box" aria-hidden="true">
+                <Icon size={18} strokeWidth={2.1} />
+              </span>
               <div>
                 <div style={{ fontWeight: 700, fontSize: 12.5, color: 'var(--navy)' }}>{title}</div>
                 <div className="mut" style={{ fontSize: 11.5 }}>

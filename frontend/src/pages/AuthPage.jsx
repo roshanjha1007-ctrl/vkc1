@@ -152,7 +152,6 @@ export default function AuthPage() {
             <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--navy)' }}>
               New to BulkSetu? Register as Buyer
             </h2>
-            <span className="chip chip-org">Free · 2 min</span>
           </div>
           <form onSubmit={handleRegister} style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
             <div className="grid-2" style={{ gap: 10 }}>

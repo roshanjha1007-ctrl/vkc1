@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const { pool } = require('../config/db');
 const Order = require('./Order');
 const User = require('./User');
-const { notifyOrderEvent } = require('../utils/notifications');
+const { notifyOrderEvent, notifyAdminOrderEvent } = require('../utils/notifications');
 
 function permanentError(message) {
   const err = new Error(message);
@@ -21,9 +21,13 @@ async function processWebhookEvent(payload) {
     if (!payment?.id || !payment.order_id || payment.status !== 'captured' || payment.currency !== 'INR') throw permanentError('Invalid captured payment event.');
     const result = await Order.recordPaymentCaptured({ providerOrderId: payment.order_id, paymentId: payment.id, amountPaise: payment.amount, method: payment.method || 'Razorpay' });
     if (!result) throw new Error(`No order is associated with provider order ${payment.order_id}.`);
-    if (!result.alreadyPaid && !result.inventoryReview) {
+    if (!result.alreadyPaid) {
       const buyer = await User.findById(result.order.buyer);
-      if (buyer) notifyOrderEvent({ user: buyer, order: result.order, eventType: result.order.advancePayment?.razorpayOrderId === payment.order_id ? 'ADVANCE_PAID' : 'BALANCE_PAID' });
+      if (result.inventoryReview) {
+        notifyAdminOrderEvent({ user: buyer, order: result.order, eventType: 'INVENTORY_REVIEW' }).catch(() => {});
+      } else if (buyer) {
+        notifyOrderEvent({ user: buyer, order: result.order, eventType: result.order.advancePayment?.razorpayOrderId === payment.order_id ? 'ADVANCE_PAID' : 'BALANCE_PAID' });
+      }
     }
     return;
   }

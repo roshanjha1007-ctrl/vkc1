@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AlertCircle, Check, X } from 'lucide-react';
 import { addProductToItems, getCartCount } from '../utils/cartAdd';
 
 const CartContext = createContext(null);
@@ -89,10 +90,14 @@ export function CartProvider({ children }) {
       {children}
       {toast && (
         <div className={`cart-toast${toast.error ? ' cart-toast-error' : ''}`} role={toast.error ? 'alert' : 'status'} aria-live={toast.error ? 'assertive' : 'polite'}>
-          <span className="cart-toast-check" aria-hidden="true">{toast.error ? '!' : '✓'}</span>
+          <span className="cart-toast-check" aria-hidden="true">
+            {toast.error ? <AlertCircle size={14} strokeWidth={2.4} /> : <Check size={14} strokeWidth={2.6} />}
+          </span>
           <span>{toast.message}</span>
           <Link to="/cart" onClick={() => setToast(null)}>View cart</Link>
-          <button type="button" aria-label="Dismiss notification" onClick={() => setToast(null)}>×</button>
+          <button type="button" aria-label="Dismiss notification" onClick={() => setToast(null)}>
+            <X size={16} />
+          </button>
         </div>
       )}
     </CartContext.Provider>
