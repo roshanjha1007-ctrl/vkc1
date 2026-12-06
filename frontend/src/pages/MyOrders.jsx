@@ -15,13 +15,11 @@ export default function MyOrders() {
   const [err, setErr] = useState('');
   const [loadError, setLoadError] = useState('');
 
-  // Payment modal state
   const [activeOrder, setActiveOrder] = useState(null);
   const [rzpData, setRzpData] = useState(null);
   const [activePaymentLeg, setActivePaymentLeg] = useState('balance');
 
-  // Cancel / Return modal state
-  const [actionModal, setActionModal] = useState(null); // { type: 'cancel'|'return', order }
+  const [actionModal, setActionModal] = useState(null);
   const [reason, setReason] = useState('');
 
   const loadOrders = async () => {
@@ -44,9 +42,11 @@ export default function MyOrders() {
     if (tab === 'ALL') return true;
     if (tab === 'PENDING_APPROVAL') return o.status === 'PENDING_ADMIN_APPROVAL';
     if (tab === 'UNPAID') return o.status === 'AWAITING_ADVANCE' || o.status === 'EXPIRED';
-    if (tab === 'PAY_90') return o.balancePayment.unlocked && o.balancePayment.status !== 'PAID' && !['CANCELLED', 'RETURNED'].includes(o.status);
+    if (tab === 'PAY_BALANCE')
+      return o.balancePayment.unlocked && o.balancePayment.status !== 'PAID' && !['CANCELLED', 'RETURNED'].includes(o.status);
     if (tab === 'COMPLETED') return o.paymentStatus === 'PAID_IN_FULL';
-    if (tab === 'CANCEL_RETURN') return ['CANCEL_REQUESTED', 'CANCELLED', 'RETURN_REQUESTED', 'RETURNED'].includes(o.status);
+    if (tab === 'CANCEL_RETURN')
+      return ['CANCEL_REQUESTED', 'CANCELLED', 'RETURN_REQUESTED', 'RETURNED'].includes(o.status);
     return true;
   });
 
@@ -55,7 +55,11 @@ export default function MyOrders() {
     setMsg('');
     try {
       const { data } = await api.post(`/orders/${order._id}/create-balance-payment`);
-      if (data.paymentProcessing) { setMsg(data.message); loadOrders(); return; }
+      if (data.paymentProcessing) {
+        setMsg(data.message);
+        loadOrders();
+        return;
+      }
       setActivePaymentLeg('balance');
       setActiveOrder(data.order);
       setRzpData(data.razorpay);
@@ -65,15 +69,26 @@ export default function MyOrders() {
   };
 
   const startAdvancePayment = async (order) => {
-    setErr(''); setMsg('');
+    setErr('');
+    setMsg('');
     try {
       const { data } = await api.post(`/orders/${order._id}/create-advance-payment`);
-      if (data.paymentProcessing) { setMsg(data.message); loadOrders(); return; }
-      if (data.alreadyPaid) { setMsg('Advance payment is already verified.'); loadOrders(); return; }
+      if (data.paymentProcessing) {
+        setMsg(data.message);
+        loadOrders();
+        return;
+      }
+      if (data.alreadyPaid) {
+        setMsg('Advance payment is already verified.');
+        loadOrders();
+        return;
+      }
       setActivePaymentLeg('advance');
       setActiveOrder(data.order);
       setRzpData(data.razorpay);
-    } catch (e) { setErr(e.response?.data?.error || 'Could not resume advance payment.'); }
+    } catch (e) {
+      setErr(e.response?.data?.error || 'Could not resume advance payment.');
+    }
   };
 
   const handleBalanceSuccess = async (payload) => {
@@ -81,10 +96,14 @@ export default function MyOrders() {
       await api.post(`/orders/${activeOrder._id}/verify-${activePaymentLeg}`, payload);
       setRzpData(null);
       setActiveOrder(null);
-      setMsg(activePaymentLeg === 'advance' ? 'Advance payment verified. Your order request is with Admin.' : 'Balance payment verified! Your order is now PAID IN FULL and your GST PDF invoice is ready.');
+      setMsg(
+        activePaymentLeg === 'advance'
+          ? 'Advance payment verified. Your order request is with Admin.'
+          : 'Balance payment verified! Your order is now PAID IN FULL and your GST PDF invoice is ready.'
+      );
       loadOrders();
     } catch (e) {
-      setErr(e.response?.data?.error || 'Balance verification failed.');
+      setErr(e.response?.data?.error || 'Payment verification failed.');
     }
   };
 
@@ -109,11 +128,15 @@ export default function MyOrders() {
 
   return (
     <div className="container mt-3">
+      <div className="mut mb-2" style={{ fontSize: 12 }}>
+        <Link to="/">Home</Link> &gt; <b style={{ color: 'var(--navy)' }}>My Orders &amp; Invoices</b>
+      </div>
+
       <div className="between mb-2">
-        <h1 className="dk" style={{ fontSize: 22, fontWeight: 900 }}>
-          My Orders ({orders.length})
+        <h1 style={{ fontSize: 24, fontWeight: 800, color: 'var(--navy)' }}>
+          My Bulk Orders ({orders.length})
         </h1>
-        <Link to="/products" className="btn btn-navy btn-sm">
+        <Link to="/products" className="btn btn-org btn-sm">
           + New Bulk Order
         </Link>
       </div>
@@ -126,7 +149,7 @@ export default function MyOrders() {
           ['ALL', `All (${orders.length})`],
           ['PENDING_APPROVAL', 'Pending Admin Approval'],
           ['UNPAID', 'Unpaid / Expired'],
-          ['PAY_90', 'Balance Payment Unlocked'],
+          ['PAY_BALANCE', 'Balance Payment Unlocked'],
           ['COMPLETED', 'Paid in Full'],
           ['CANCEL_RETURN', 'Cancel / Return'],
         ].map(([key, label]) => (
@@ -144,73 +167,78 @@ export default function MyOrders() {
       {loading ? (
         <div className="panel">Loading orders...</div>
       ) : loadError ? (
-        <div className="alert alert-err" role="alert">{loadError}</div>
+        <div className="alert alert-err" role="alert">
+          {loadError}
+        </div>
       ) : filtered.length === 0 ? (
         <div className="panel">No orders in this category yet.</div>
       ) : (
         filtered.map((o) => {
-          const { balancePercent } = getOrderSplitPercentages(o);
+          const { advancePercent, balancePercent } = getOrderSplitPercentages(o);
           const canPayBalance =
             o.balancePayment.unlocked &&
             Number(o.balancePayment.amount) > 0 &&
             o.balancePayment.status !== 'PAID' &&
             !['CANCELLED', 'RETURNED'].includes(o.status);
           const canCancel = ['PENDING_ADMIN_APPROVAL', 'CONFIRMED', 'INVENTORY_REVIEW'].includes(o.status);
-          const canPayAdvance = o.status === 'AWAITING_ADVANCE' && o.advancePayment.status !== 'PAID' && new Date(o.reservationExpiresAt).getTime() > Date.now();
-          const reservationExpired = o.status === 'EXPIRED' || (o.status === 'AWAITING_ADVANCE' && new Date(o.reservationExpiresAt).getTime() <= Date.now());
+          const canPayAdvance =
+            o.status === 'AWAITING_ADVANCE' &&
+            o.advancePayment.status !== 'PAID' &&
+            new Date(o.reservationExpiresAt).getTime() > Date.now();
+          const reservationExpired =
+            o.status === 'EXPIRED' ||
+            (o.status === 'AWAITING_ADVANCE' && new Date(o.reservationExpiresAt).getTime() <= Date.now());
           const canReturn = ['DELIVERED', 'COMPLETED'].includes(o.status);
 
           return (
             <div key={o._id} className="panel mb-2">
               <div className="between">
                 <div className="flex" style={{ flexWrap: 'wrap' }}>
-                  <b className="dk" style={{ fontSize: 15 }}>
-                    {o.orderNumber}
-                  </b>
+                  <b style={{ fontSize: 16, color: 'var(--navy)' }}>{o.orderNumber}</b>
                   <span className="mut" style={{ fontSize: 12 }}>
                     Placed {new Date(o.createdAt).toLocaleDateString('en-IN')}
                   </span>
                   <span className="chip chip-navy">{o.status.replace(/_/g, ' ')}</span>
                   {['PROCESSED', 'PARTIAL', 'PENDING', 'PROCESSING'].includes(o.refund?.status) && (
                     <span className={`chip ${o.refund.status === 'PROCESSED' ? 'chip-ok' : 'chip-org'}`}>
-                      {o.refund.status === 'PROCESSED' ? 'Refunded' : 'Refund'} ₹{o.refund.amount.toLocaleString('en-IN')} · {o.refund.status}
+                      {o.refund.status === 'PROCESSED' ? 'Refunded' : 'Refund'} ₹
+                      {o.refund.amount.toLocaleString('en-IN')} · {o.refund.status}
                     </span>
                   )}
                 </div>
-                <b className="dk" style={{ fontSize: 16 }}>
-                  ₹{o.grandTotal.toLocaleString('en-IN')}
-                </b>
+                <b style={{ fontSize: 17, color: 'var(--navy)' }}>₹{o.grandTotal.toLocaleString('en-IN')}</b>
               </div>
 
-              <div className="order-items mt-1">
+              <div className="order-items mt-2">
                 {o.items.map((it) => (
                   <span key={it.sku} className="order-item-chip">
                     <CategoryImage item={it} className="category-image-order" />
-                    <span>{it.name} ({it.quantity} {it.unit})</span>
+                    <span>
+                      {it.name} ({it.quantity} {it.unit})
+                    </span>
                   </span>
                 ))}
               </div>
 
-              {/* Payment status bar */}
               <div
                 className="flex mt-2"
                 style={{
                   flexWrap: 'wrap',
-                  padding: '10px 12px',
-                  background: '#F7F8FA',
-                  border: '1px dashed var(--line-d)',
-                  borderRadius: 6,
+                  padding: '10px 14px',
+                  background: 'var(--soft-blue)',
+                  border: '1px solid #DBEAFE',
+                  borderRadius: 10,
                 }}
               >
                 <span className={`chip ${o.advancePayment.status === 'PAID' ? 'chip-ok' : 'chip-org'}`}>
-                  Advance · ₹{o.advancePayment.amount.toLocaleString('en-IN')} — {o.advancePayment.status}
+                  {advancePercent}% Advance · ₹{o.advancePayment.amount.toLocaleString('en-IN')} — {o.advancePayment.status}
                 </span>
                 <span className="mut">+</span>
                 {Number(o.balancePayment.amount) === 0 && o.advancePayment.status === 'PAID' ? (
                   <span className="chip chip-ok">Balance included in advance</span>
                 ) : o.balancePayment.status === 'PAID' ? (
                   <span className="chip chip-ok">
-                  {o.balancePayment.amount === 0 ? 'Balance included in advance' : `Balance · ₹${o.balancePayment.amount.toLocaleString('en-IN')} — PAID ✓`}
+                    {balancePercent}% Balance · ₹{o.balancePayment.amount.toLocaleString('en-IN')} — PAID ✓
                   </span>
                 ) : o.balancePayment.unlocked ? (
                   <span className="chip chip-org">
@@ -223,16 +251,15 @@ export default function MyOrders() {
                 )}
               </div>
 
-              {/* Actions */}
               <div className="flex mt-2" style={{ flexWrap: 'wrap' }}>
-                {canPayAdvance && <button type="button" className="btn btn-org btn-sm" onClick={() => startAdvancePayment(o)}>Resume Advance Payment — ₹{o.advancePayment.amount.toLocaleString('en-IN')}</button>}
+                {canPayAdvance && (
+                  <button type="button" className="btn btn-org btn-sm" onClick={() => startAdvancePayment(o)}>
+                    Resume Advance Payment — ₹{o.advancePayment.amount.toLocaleString('en-IN')}
+                  </button>
+                )}
                 {reservationExpired && <span className="chip">Reservation expired · payment cannot be resumed</span>}
                 {canPayBalance && (
-                  <button
-                    type="button"
-                    className="btn btn-org btn-sm"
-                    onClick={() => startBalancePayment(o)}
-                  >
+                  <button type="button" className="btn btn-org btn-sm" onClick={() => startBalancePayment(o)}>
                     Pay {balancePercent}% Balance — ₹{o.balancePayment.amount.toLocaleString('en-IN')}
                   </button>
                 )}
@@ -262,7 +289,7 @@ export default function MyOrders() {
                     className="btn btn-sm"
                     onClick={() => setActionModal({ type: 'return', order: o })}
                   >
-                    Request Return
+                    Request Return (24–48h)
                   </button>
                 )}
               </div>
@@ -271,12 +298,15 @@ export default function MyOrders() {
         })
       )}
 
-      {/* Razorpay payment modal */}
       <RazorpayModal
         open={Boolean(rzpData && activeOrder)}
         title={activePaymentLeg === 'advance' ? 'Advance Payment' : 'Balance Payment'}
         subtitle={`Order ${activeOrder?.orderNumber || ''}${activePaymentLeg === 'balance' ? ' · Approved by Admin' : ''}`}
-        amountInr={activePaymentLeg === 'advance' ? activeOrder?.advancePayment?.amount : activeOrder?.balancePayment?.amount}
+        amountInr={
+          activePaymentLeg === 'advance'
+            ? activeOrder?.advancePayment?.amount
+            : activeOrder?.balancePayment?.amount
+        }
         orderTotalInr={activeOrder?.grandTotal}
         razorpayData={rzpData}
         buyer={user}
@@ -285,19 +315,26 @@ export default function MyOrders() {
         onClose={() => setRzpData(null)}
       />
 
-      {/* Cancel / Return Modal */}
       {actionModal && (
         <div className="modal-backdrop">
-          <div className="modal-box" style={{ padding: 20 }}>
+          <div className="modal-box" style={{ padding: 22 }}>
             <div className="between mb-2">
-              <h3 className="dk">
-                {actionModal.type === 'cancel' ? 'Cancel Order Request' : 'Return Order Request'} —{' '}
+              <h3 style={{ color: 'var(--navy)' }}>
+                {actionModal.type === 'cancel' ? 'Cancel Order Request' : 'Return / Dispute Request'} —{' '}
                 {actionModal.order.orderNumber}
               </h3>
               <button type="button" className="btn btn-sm" onClick={() => setActionModal(null)}>
                 ✕
               </button>
             </div>
+            <p className="mut mb-2" style={{ fontSize: 12 }}>
+              {actionModal.type === 'cancel'
+                ? 'Cancelling before Admin approval/dispatch qualifies for a 100% refund of your advance payment within 5–7 business days.'
+                : 'Return/dispute requests for damaged, short-weight, or incorrect items are accepted within 24–48 hours of delivery.'}{' '}
+              <Link to="/refund-policy" style={{ color: 'var(--navy-royal)', textDecoration: 'underline' }}>
+                Read Refund Policy
+              </Link>
+            </p>
             <form onSubmit={submitCancelOrReturn}>
               <label className="label">Reason</label>
               <textarea

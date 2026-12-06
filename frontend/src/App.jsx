@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Link } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -14,17 +14,30 @@ import OrderConfirmation from './pages/OrderConfirmation';
 import MyOrders from './pages/MyOrders';
 import InvoicePage from './pages/InvoicePage';
 import AuthPage from './pages/AuthPage';
+import LegalPage from './pages/LegalPage';
 import AdminDashboard from './pages/admin/AdminDashboard';
 
 function NotFound() {
-  return <div className="container mt-3"><div className="panel"><h1 className="dk">Page not found</h1><p className="mut mt-1">The page you requested does not exist.</p></div></div>;
+  return (
+    <div className="container mt-3">
+      <div className="panel" style={{ textAlign: 'center', padding: 48 }}>
+        <h1 className="dk" style={{ fontSize: 24, fontWeight: 800 }}>
+          Page Not Found
+        </h1>
+        <p className="mut mt-1">The page you requested does not exist on BulkSetu.</p>
+        <Link to="/" className="btn btn-navy mt-2">
+          Back to Home
+        </Link>
+      </div>
+    </div>
+  );
 }
 
 export default function App() {
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div className="app-shell">
       <Navbar />
-      <main style={{ flex: 1 }}>
+      <main className="app-main">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/categories" element={<Categories />} />
@@ -32,6 +45,9 @@ export default function App() {
           <Route path="/p/:slug" element={<ProductDetail />} />
           <Route path="/cart" element={<Cart />} />
           <Route path="/account" element={<AuthPage />} />
+          <Route path="/terms" element={<LegalPage slug="terms" />} />
+          <Route path="/privacy-policy" element={<LegalPage slug="privacy-policy" />} />
+          <Route path="/refund-policy" element={<LegalPage slug="refund-policy" />} />
           <Route
             path="/checkout"
             element={

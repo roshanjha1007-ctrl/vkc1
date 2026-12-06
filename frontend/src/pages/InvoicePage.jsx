@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api from '../api/client';
+import { BulkSetuLogo } from '../components/BrandMark';
 import { getOrderSplitPercentages } from '../utils/paymentSplit';
 
 export default function InvoicePage() {
@@ -9,81 +10,98 @@ export default function InvoicePage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get(`/orders/${id}`).then((r) => setOrder(r.data.order)).catch((e) => setError(e.response?.data?.error || 'Could not load this invoice.'));
+    api
+      .get(`/orders/${id}`)
+      .then((r) => setOrder(r.data.order))
+      .catch((e) => setError(e.response?.data?.error || 'Could not load this invoice.'));
   }, [id]);
 
   if (!order) {
     return (
       <div className="container mt-3">
-        <div className={error ? 'alert alert-err' : 'panel'} role={error ? 'alert' : undefined}>{error || 'Loading GST Tax Invoice...'}</div>
-        {error && <Link to="/orders" className="btn btn-navy mt-1">Back to My Orders</Link>}
+        <div className={error ? 'alert alert-err' : 'panel'} role={error ? 'alert' : undefined}>
+          {error || 'Loading GST Tax Invoice...'}
+        </div>
+        {error && (
+          <Link to="/orders" className="btn btn-navy mt-1">
+            Back to My Orders
+          </Link>
+        )}
       </div>
     );
   }
 
   const isPaidFull = order.paymentStatus === 'PAID_IN_FULL';
   const { advancePercent, balancePercent } = getOrderSplitPercentages(order);
+  const seller = order.sellerSnapshot || {};
+  const sellerName = seller.businessName || 'BulkSetu Private Limited';
+  const sellerAddress = seller.address || 'Kasna, Greater Noida, Uttar Pradesh - 201310, India';
+  const sellerState = seller.state || 'Uttar Pradesh';
+  const sellerEmail = seller.email || 'support@bulksetu.in';
+  const sellerPhone = seller.phone || '+91 8527552956';
 
   return (
-    <div className="container mt-3" style={{ maxWidth: 920 }}>
+    <div className="container mt-3" style={{ maxWidth: 940 }}>
       <div className="panel" style={{ padding: 28 }}>
-        <div className="between" style={{ paddingBottom: 16, borderBottom: '2px solid var(--dark)' }}>
+        <div className="between" style={{ paddingBottom: 16, borderBottom: '2px solid var(--navy)' }}>
           <div className="flex">
-            <span className="logo-mark">B</span>
+            <BulkSetuLogo />
             <div>
               <div className="logo-word">
                 <span className="nb">Bulk</span>
                 <span className="no">Setu</span>
               </div>
               <div className="mut" style={{ fontSize: 11.5 }}>
-                {order.sellerSnapshot.businessName} · {order.sellerSnapshot.email}
+                {sellerName} · {sellerEmail} · {sellerPhone}
               </div>
             </div>
           </div>
           <div style={{ textAlign: 'right' }}>
-            <b className="dk" style={{ fontSize: 18 }}>
-              TAX INVOICE
-            </b>
+            <b style={{ fontSize: 19, color: 'var(--navy)' }}>TAX INVOICE</b>
             <div className="mut" style={{ fontSize: 11.5 }}>
               Original for Recipient
             </div>
           </div>
         </div>
 
-        <div className="grid-3 mt-2" style={{ paddingBottom: 14, borderBottom: '1px dashed var(--line)', fontSize: 12.5 }}>
+        <div className="grid-3 mt-2" style={{ paddingBottom: 14, borderBottom: '1px dashed var(--line-d)', fontSize: 12.5 }}>
           <div>
-            <b className="mut" style={{ fontSize: 10, letterSpacing: 1 }}>
+            <b className="mut" style={{ fontSize: 10, letterSpacing: '0.08em' }}>
               SELLER
             </b>
-            <div>
-              <b className="dk">{order.sellerSnapshot.businessName}</b>
+            <div className="mt-1">
+              <b style={{ color: 'var(--navy)' }}>{sellerName}</b>
               <br />
-              GSTIN: {order.sellerSnapshot.gstin}
+              {seller.gstin && (
+                <>
+                  GSTIN: {seller.gstin}
+                  <br />
+                </>
+              )}
+              {sellerAddress}
               <br />
-              {order.sellerSnapshot.address}
-              <br />
-              State: {order.sellerSnapshot.state}
+              State: {sellerState}
             </div>
           </div>
           <div>
-            <b className="mut" style={{ fontSize: 10, letterSpacing: 1 }}>
+            <b className="mut" style={{ fontSize: 10, letterSpacing: '0.08em' }}>
               BUYER / BILL TO
             </b>
-            <div>
-              <b className="dk">{order.shippingAddress.businessName}</b>
+            <div className="mt-1">
+              <b style={{ color: 'var(--navy)' }}>{order.shippingAddress.businessName}</b>
               <br />
-              GSTIN: {order.shippingAddress.gstin || 'Unregistered'}
+              GSTIN: {order.shippingAddress.gstin || 'Unregistered / B2B'}
               <br />
               {order.shippingAddress.line1}, {order.shippingAddress.city}, {order.shippingAddress.state} -{' '}
               {order.shippingAddress.pincode}
             </div>
           </div>
           <div>
-            <b className="mut" style={{ fontSize: 10, letterSpacing: 1 }}>
+            <b className="mut" style={{ fontSize: 10, letterSpacing: '0.08em' }}>
               INVOICE META
             </b>
-            <div>
-              Invoice: <b className="dk">{order.invoiceNumber}</b>
+            <div className="mt-1">
+              Invoice: <b style={{ color: 'var(--navy)' }}>{order.invoiceNumber}</b>
               <br />
               Order: {order.orderNumber}
               <br />
@@ -125,7 +143,7 @@ export default function InvoicePage() {
                   <td>₹{it.unitPrice}</td>
                   <td>{it.gstRate}%</td>
                   <td>₹{it.totalGst.toLocaleString('en-IN')}</td>
-                  <td style={{ textAlign: 'right', fontWeight: 800 }}>
+                  <td style={{ textAlign: 'right', fontWeight: 800, color: 'var(--navy)' }}>
                     ₹{it.lineTotal.toLocaleString('en-IN')}
                   </td>
                 </tr>
@@ -135,16 +153,23 @@ export default function InvoicePage() {
         </div>
 
         <div className="grid-2 mt-2" style={{ alignItems: 'center' }}>
-          <div style={{ border: '1px solid var(--line)', borderRadius: 8, overflow: 'hidden', fontSize: 12.5 }}>
+          <div style={{ border: '1px solid var(--line)', borderRadius: 10, overflow: 'hidden', fontSize: 12.5 }}>
             <div className="between" style={{ padding: '10px 14px', borderBottom: '1px dashed var(--line)' }}>
-              <span>{advancePercent}% Advance ({order.advancePayment.status})</span>
+              <span>
+                {advancePercent}% Advance ({order.advancePayment.status})
+              </span>
               <b>₹{order.advancePayment.amount.toLocaleString('en-IN')}</b>
             </div>
             <div className="between" style={{ padding: '10px 14px', borderBottom: '1px dashed var(--line)' }}>
-              <span>{balancePercent}% Balance ({order.balancePayment.status})</span>
+              <span>
+                {balancePercent}% Balance ({order.balancePayment.status})
+              </span>
               <b>₹{order.balancePayment.amount.toLocaleString('en-IN')}</b>
             </div>
-            <div className="between" style={{ padding: '10px 14px', background: '#F7F8FA', fontWeight: 900 }}>
+            <div
+              className="between"
+              style={{ padding: '10px 14px', background: 'var(--soft-blue)', fontWeight: 800, color: 'var(--navy)' }}
+            >
               <span>Grand Total (incl. GST)</span>
               <span>₹{order.grandTotal.toLocaleString('en-IN')}</span>
             </div>
@@ -156,11 +181,11 @@ export default function InvoicePage() {
                 display: 'inline-block',
                 border: `3px solid ${isPaidFull ? 'var(--navy)' : 'var(--org)'}`,
                 color: isPaidFull ? 'var(--navy)' : 'var(--org-d)',
-                fontWeight: 900,
+                fontWeight: 800,
                 fontSize: 16,
                 letterSpacing: 2,
-                padding: '10px 20px',
-                borderRadius: 8,
+                padding: '10px 22px',
+                borderRadius: 10,
                 transform: 'rotate(-6deg)',
               }}
             >

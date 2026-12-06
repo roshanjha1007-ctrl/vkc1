@@ -3,113 +3,130 @@ import { Link } from 'react-router-dom';
 import api from '../api/client';
 import ProductCard from '../components/ProductCard';
 import CategoryImage from '../components/CategoryImage';
+import { ForkliftHeroSvg } from '../components/BrandMark';
+import { useStoreSettings } from '../context/StoreSettingsContext';
 
 export default function Home() {
+  const { settings } = useStoreSettings();
   const [categories, setCategories] = useState([]);
   const [featured, setFeatured] = useState([]);
   const [error, setError] = useState('');
 
+  const adv = Number(settings.advancePercent || 30);
+  const bal = 100 - adv;
+  const copy = settings.storefrontCopy || {};
+
   useEffect(() => {
-    api.get('/products/categories').then((r) => setCategories(r.data.categories || [])).catch(() => setError('Some storefront content could not be loaded.'));
-    api.get('/products?featured=true&limit=10').then((r) => setFeatured(r.data.products || [])).catch(() => setError('Some storefront content could not be loaded.'));
+    api
+      .get('/products/categories')
+      .then((r) => setCategories(r.data.categories || []))
+      .catch(() => setError('Some storefront content could not be loaded.'));
+    api
+      .get('/products?featured=true&limit=10')
+      .then((r) => setFeatured(r.data.products || []))
+      .catch(() => setError('Some storefront content could not be loaded.'));
   }, []);
 
+  const heroTitle = copy.heroTitle || "India's Most Trusted B2B Wholesale Platform";
+  const heroTitleParts = heroTitle.split(/\b(B2B)\b/);
+
   return (
-    <div>
-      {error && <div className="container mt-2"><div className="alert alert-err" role="alert">{error} <Link to="/products">Browse the catalog</Link></div></div>}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 36 }}>
+      {error && (
+        <div className="container mt-2">
+          <div className="alert alert-err" role="alert">
+            {error} <Link to="/products">Browse the catalog</Link>
+          </div>
+        </div>
+      )}
+
       {/* Hero Banner */}
-      <section style={{ background: '#fff', borderBottom: '1px solid var(--line)', padding: '32px 0' }}>
-        <div className="container grid-2" style={{ alignItems: 'center' }}>
+      <section className="hero-gradient">
+        <div className="container hero-inner">
           <div>
-            <span className="chip chip-org">B2B WHOLESALE MARKETPLACE</span>
-            <h1 style={{ fontSize: 32, fontWeight: 900, color: 'var(--dark)', lineHeight: 1.2, marginTop: 10 }}>
-              India&apos;s Trusted B2B Marketplace for Bulk Staples
+            <span
+              className="chip"
+              style={{
+                background: 'rgba(249, 115, 22, 0.18)',
+                borderColor: 'rgba(249, 115, 22, 0.5)',
+                color: '#FED7AA',
+                letterSpacing: '0.06em',
+              }}
+            >
+              {copy.heroBadge || 'DIRECT B2B WHOLESALE'}
+            </span>
+            <h1 className="hero-title mt-2">
+              {heroTitleParts.map((part, idx) =>
+                part === 'B2B' ? (
+                  <span key={idx} className="accent">
+                    B2B
+                  </span>
+                ) : (
+                  <React.Fragment key={idx}>{part}</React.Fragment>
+                )
+              )}
             </h1>
-            <p className="mt-1" style={{ fontSize: 15, color: 'var(--txt)' }}>
-              Connect directly with verified mills, manufacturers &amp; wholesalers. Pay just{' '}
-              <b>30% upfront via Razorpay</b> to place your order request, and settle the remaining{' '}
-              <b>70% after Admin approval</b> — before or after delivery.
+            <p className="hero-subtitle">
+              {copy.heroSubtitle ||
+                `Order wholesale staples directly from ${settings.businessName || 'BulkSetu Private Limited'}. Pay just ${adv}% upfront via Razorpay and settle the remaining ${bal}% after Admin approval — before or after delivery.`}
             </p>
-            <div className="flex mt-2" style={{ flexWrap: 'wrap' }}>
-              <Link to="/products" className="btn btn-navy">
-                Start Buying — Staples
+            <div className="flex mt-3" style={{ flexWrap: 'wrap', gap: 12 }}>
+              <Link to="/products" className="btn btn-org btn-lg">
+                Shop Wholesale Catalog
               </Link>
-              <Link to="/categories" className="btn">
+              <Link to="/categories" className="btn btn-outline-white btn-lg">
                 Browse Categories
               </Link>
             </div>
-            <div className="mut mt-2" style={{ fontSize: 12.5 }}>
-              ✓ Automated GST (CGST/SGST &amp; IGST) Billing &nbsp;·&nbsp; ✓ Bulk Quantity Slab Pricing &nbsp;·&nbsp; ✓ Instant PDF Invoices
+            <div className="mt-2" style={{ fontSize: 12.5, color: '#BFDBFE' }}>
+              ✓ Automated CGST/SGST &amp; IGST Billing &nbsp;·&nbsp; ✓ Tiered Bulk Slab Pricing &nbsp;·&nbsp; ✓ Downloadable PDF Invoices
             </div>
           </div>
 
-          <div
-            className="panel"
-            style={{
-              background: 'linear-gradient(135deg, #1E4C9A 0%, #163A78 100%)',
-              color: '#fff',
-              padding: 26,
-            }}
-          >
-            <div style={{ fontSize: 11, letterSpacing: 1.4, fontWeight: 800, color: '#FDB874' }}>
-              HOW BULKSETU 30 / 70 WORKS
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 14, fontSize: 13.5 }}>
-              <div>
-                <b>1. Pick Bulk Slabs:</b> Add wholesale staples meeting MOQ with automatic slab discounts.
-              </div>
-              <div>
-                <b>2. Pay 30% Advance:</b> Confirm your order request securely via Razorpay (UPI / Card / NetBanking).
-              </div>
-              <div>
-                <b>3. Admin Confirms &amp; Unlocks 70%:</b> Our team verifies your request and unlocks the 70% balance.
-              </div>
-              <div>
-                <b>4. Pay 70% Anytime + Download GST PDF:</b> Pay before or after delivery &amp; download your GST Tax Invoice.
-              </div>
-            </div>
+          <div>
+            <ForkliftHeroSvg />
           </div>
         </div>
       </section>
 
-      {/* Shop by Category */}
-      <section className="container mt-3">
-        <div className="between mb-2">
-          <h2 className="dk" style={{ fontSize: 18, fontWeight: 900 }}>
-            Shop by Category
-          </h2>
-          <Link to="/categories" style={{ color: 'var(--navy)', fontWeight: 700, fontSize: 13 }}>
-            View all →
-          </Link>
-        </div>
-        <div className="grid-6">
-          {categories.map((cat) => (
-            <Link
-              key={cat.name}
-              to={`/products?category=${encodeURIComponent(cat.name)}`}
-              className="panel"
-              style={{ padding: 10, textAlign: 'left', transition: 'border-color .15s' }}
-            >
-              <CategoryImage category={cat.name} className="category-image-home" />
-              <b className="dk" style={{ fontSize: 13, display: 'block' }}>
-                {cat.name}
-              </b>
-              <span className="mut" style={{ fontSize: 11.5 }}>
-                {cat.count} wholesale items
-              </span>
+      {/* Shop by Categories */}
+      <section className="container">
+        <div className="panel">
+          <div className="between mb-2">
+            <h2 style={{ fontSize: 19, fontWeight: 800, color: 'var(--navy)' }}>Shop By Categories</h2>
+            <Link to="/categories" style={{ color: 'var(--navy)', fontWeight: 700, fontSize: 12.5 }}>
+              View All Categories →
             </Link>
-          ))}
+          </div>
+          <div className="grid-6">
+            {categories.map((cat) => (
+              <Link
+                key={cat.name}
+                to={`/products?category=${encodeURIComponent(cat.name)}`}
+                className="panel card-hover"
+                style={{ padding: 10, borderRadius: 12 }}
+              >
+                <CategoryImage category={cat.name} className="category-image-home" />
+                <b className="dk" style={{ fontSize: 13, display: 'block' }}>
+                  {cat.name}
+                </b>
+                <span className="mut" style={{ fontSize: 11.5 }}>
+                  {cat.count} wholesale items
+                </span>
+              </Link>
+            ))}
+          </div>
         </div>
       </section>
 
       {/* Featured Staples */}
-      <section className="container mt-3">
+      <section className="container">
         <div className="between mb-2">
-          <h2 className="dk" style={{ fontSize: 18, fontWeight: 900 }}>
-            Featured — Kitchen Staples in Bulk
+          <h2 style={{ fontSize: 21, fontWeight: 800, color: 'var(--navy)' }}>
+            Featured — Direct Wholesale Staples
           </h2>
-          <Link to="/products" style={{ color: 'var(--navy)', fontWeight: 700, fontSize: 13 }}>
-            View all 20+ items →
+          <Link to="/products" style={{ color: 'var(--navy)', fontWeight: 700, fontSize: 12.5 }}>
+            View All Products →
           </Link>
         </div>
         <div className="grid-5">
@@ -119,20 +136,98 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Trust Stats */}
-      <section className="container mt-3">
-        <div className="grid-4">
-          {[
-            ['10,000+', 'Verified B2B Businesses'],
-            ['30 / 70', 'Flexible Split Payment'],
-            ['100% GST', 'Compliant Tax Invoices'],
-            ['Direct Mills', 'Wholesale Slab Pricing'],
-          ].map(([val, label]) => (
-            <div key={label} className="panel" style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--navy)' }}>{val}</div>
-              <div className="mut" style={{ fontSize: 12 }}>
-                {label}
+      {/* Why Choose BulkSetu */}
+      <section className="container">
+        <div className="panel-soft">
+          <h2 style={{ fontSize: 19, fontWeight: 800, color: 'var(--navy)', textAlign: 'center', marginBottom: 18 }}>
+            Why Choose {settings.businessName || 'BulkSetu Private Limited'}?
+          </h2>
+          <div className="grid-5">
+            {[
+              ['🏭', 'Direct 1P Supply', 'Fulfilled & invoiced directly by BulkSetu Private Limited'],
+              ['🏷️', 'Tiered Bulk Slabs', 'Automatic quantity-slab pricing with MOQ assurance'],
+              ['📊', 'Live Inventory', 'Real-time stock availability & checkout reservation'],
+              ['🔒', 'Split Razorpay Pay', `Pay ${adv}% advance upfront, ${bal}% after Admin approval`],
+              ['🧾', 'GST Tax Invoices', 'Automated CGST/SGST or IGST calculation & PDF bills'],
+            ].map(([ico, title, desc]) => (
+              <div
+                key={title}
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: 10,
+                  background: '#FFFFFF',
+                  padding: 14,
+                  borderRadius: 10,
+                  border: '1px solid #DBEAFE',
+                }}
+              >
+                <span style={{ fontSize: 22 }}>{ico}</span>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 12.5, color: 'var(--navy)' }}>{title}</div>
+                  <p className="mut" style={{ fontSize: 11.5, marginTop: 3, lineHeight: 1.4 }}>
+                    {desc}
+                  </p>
+                </div>
               </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* How BulkSetu Works */}
+      <section className="container">
+        <h2 style={{ fontSize: 21, fontWeight: 800, color: 'var(--navy)', textAlign: 'center', marginBottom: 18 }}>
+          How BulkSetu Works?
+        </h2>
+        <div className="grid-5">
+          {[
+            ['1. Register', 'Create your verified B2B buyer account', '👤'],
+            ['2. Pick Bulk Slabs', 'Add items meeting MOQ for slab rates', '📦'],
+            [`3. Pay ${adv}% Advance`, 'Submit order request via Razorpay', '💳'],
+            [`4. Admin Unlocks ${bal}%`, 'Admin confirms stock & unlocks balance', '✅'],
+            ['5. GST PDF Invoice', 'Settle balance & download Tax Invoice', '📄'],
+          ].map(([title, desc, ico]) => (
+            <div key={title} className="panel" style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: 16 }}>
+              <div
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: '50%',
+                  background: 'var(--soft-blue)',
+                  color: 'var(--navy)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 18,
+                  flexShrink: 0,
+                }}
+              >
+                {ico}
+              </div>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 12.5, color: 'var(--navy)' }}>{title}</div>
+                <p className="mut" style={{ fontSize: 11.5, marginTop: 2 }}>
+                  {desc}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Bottom Navy Stats Banner */}
+      <section className="container">
+        <div className="stats-banner">
+          {[
+            ['Direct 1P', 'BulkSetu Private Limited'],
+            ['20+ SKUs', 'Wholesale Kitchen Staples'],
+            [`${adv} / ${bal}`, 'Flexible Split Payment'],
+            ['100% GST', 'CGST/SGST & IGST PDF Bills'],
+          ].map(([val, lbl]) => (
+            <div key={lbl} className="stats-banner-item">
+              <div className="stats-val">{val}</div>
+              <div className="stats-lbl">{lbl}</div>
             </div>
           ))}
         </div>

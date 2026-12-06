@@ -25,6 +25,7 @@ const productRoutes = require('./routes/products');
 const orderRoutes = require('./routes/orders');
 const reviewRoutes = require('./routes/reviews');
 const adminRoutes = require('./routes/admin');
+const legalRoutes = require('./routes/legal');
 
 const app = express();
 
@@ -73,6 +74,7 @@ app.use('/api/products', productRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/legal', legalRoutes);
 
 // Render runs the API and built SPA in one web service. Docker Compose continues
 // serving the same bundle through Nginx, so this is active only when dist exists.
@@ -123,19 +125,19 @@ connectDB().then(() => {
   const expireReservations = async () => {
     try {
       await Order.expireUnpaidInventoryReservations();
-    } catch (err) {
-      console.error('[Inventory Reservation Cleanup Error]', err.message);
+    } catch {
+      console.error('[Inventory Reservation Cleanup] Failed.');
     }
   };
   void expireReservations();
   const reservationTimer = setInterval(expireReservations, 60 * 1000);
   reservationTimer.unref();
   const checkoutCleanupTimer = setInterval(() => {
-    Order.expireCheckoutRequests().catch((err) => console.error('[Checkout idempotency cleanup] Failed:', err.message));
+    Order.expireCheckoutRequests().catch(() => console.error('[Checkout idempotency cleanup] Failed.'));
   }, 60 * 60 * 1000);
   checkoutCleanupTimer.unref();
   const webhookRecoveryTimer = setInterval(() => {
-    WebhookEvent.processPending(20).catch((err) => console.error('[Webhook recovery] Failed:', err.message));
+    WebhookEvent.processPending(20).catch(() => console.error('[Webhook recovery] Failed.'));
   }, 10 * 1000);
   webhookRecoveryTimer.unref();
 

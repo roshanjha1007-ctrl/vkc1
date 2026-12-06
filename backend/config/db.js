@@ -82,6 +82,15 @@ const schema = `
   CREATE UNIQUE INDEX IF NOT EXISTS app_store_settings_key_uq
     ON app_store_settings ((data->>'singletonKey'));
 
+  CREATE TABLE IF NOT EXISTS app_legal_pages (
+    id varchar(24) PRIMARY KEY,
+    data jsonb NOT NULL,
+    created_at timestamptz NOT NULL,
+    updated_at timestamptz NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS app_legal_pages_slug_uq
+    ON app_legal_pages ((data->>'slug'));
+
   CREATE TABLE IF NOT EXISTS app_checkout_requests (
     buyer_id varchar(24) NOT NULL,
     idempotency_key varchar(128) NOT NULL,
@@ -116,16 +125,17 @@ async function connectDB() {
     const client = await pool.connect();
     try {
       await client.query(schema);
-      const result = await client.query('select current_database() as name');
-      console.log(`[PostgreSQL] Connected: ${result.rows[0].name}`);
+      if (process.env.NODE_ENV !== 'production') {
+        console.log('[PostgreSQL] Connected and schema verified.');
+      }
     } finally {
       client.release();
     }
   } catch (err) {
     if (['DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE'].includes(err.code)) {
-      console.error('[PostgreSQL] TLS certificate was rejected. Set DATABASE_SSL_CA_FILE to the database provider CA PEM; on Render upload it as database-ca.pem so it is available at /etc/secrets/database-ca.pem. Certificate verification remains enabled.');
+      console.error('[PostgreSQL] TLS certificate verification failed.');
     } else {
-      console.error('[PostgreSQL] Connection failed:', err.message);
+      console.error('[PostgreSQL] Connection failed:', err.code || 'DB_CONNECT_ERROR');
     }
     throw err;
   }

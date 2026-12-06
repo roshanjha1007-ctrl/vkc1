@@ -9,10 +9,19 @@ const errorHandler = (err, _req, res, _next) => {
     return res.status(400).json({ error: 'Invalid resource identifier.' });
   }
 
-  console.error(`[Error ${statusCode}]`, err.message);
-  return res.status(statusCode).json({
-    error: isProd && statusCode === 500 ? 'Internal server error' : err.message,
-  });
+  // Never leak SQL/Postgres internals or stack details in production
+  const isDatabaseError = typeof err.code === 'string' && /^(?:08|22|23|42|53|54|57)/.test(err.code);
+  const safeCode = /^[A-Z0-9_]+$/i.test(String(err.code || err.name || '')) ? (err.code || err.name) : 'SERVER_ERROR';
+  if (!isProd || statusCode >= 500) {
+    console.error(`[Error ${statusCode}] ${safeCode}`);
+  }
+
+  const publicMessage =
+    isProd && (statusCode >= 500 || isDatabaseError)
+      ? 'An unexpected error occurred. Please try again.'
+      : err.message;
+
+  return res.status(statusCode).json({ error: publicMessage });
 };
 
 module.exports = errorHandler;

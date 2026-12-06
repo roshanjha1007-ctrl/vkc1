@@ -3,6 +3,7 @@ const { pool, connectDB } = require('../config/db');
 const Product = require('../models/Product');
 const User = require('../models/User');
 const StoreSettings = require('../models/StoreSettings');
+const LegalPage = require('../models/LegalPage');
 
 /**
  * Exact 20 wholesale items from the attached BulkSetu price list.
@@ -28,10 +29,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '1101',
     gstRate: 5,
     stockQty: 25000,
-    supplierName: 'Annapurna Agro Mills',
-    supplierLocation: 'Indore, MP',
-    supplierState: 'Madhya Pradesh',
-    supplierType: 'Manufacturer',
     isFeatured: true,
   },
   {
@@ -53,10 +50,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '1006',
     gstRate: 5,
     stockQty: 40000,
-    supplierName: 'Shree Grain Mills Pvt. Ltd.',
-    supplierLocation: 'Karnal, HR',
-    supplierState: 'Haryana',
-    supplierType: 'Manufacturer',
     isFeatured: true,
   },
   {
@@ -78,10 +71,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '1006',
     gstRate: 5,
     stockQty: 35000,
-    supplierName: 'Krishna Agro Exports',
-    supplierLocation: 'Hyderabad, TG',
-    supplierState: 'Telangana',
-    supplierType: 'Manufacturer',
     isFeatured: false,
   },
   {
@@ -103,10 +92,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '0713',
     gstRate: 5,
     stockQty: 20000,
-    supplierName: 'Laxmi Pulses & Dal Mills',
-    supplierLocation: 'Latur, MH',
-    supplierState: 'Maharashtra',
-    supplierType: 'Manufacturer',
     isFeatured: true,
   },
   {
@@ -128,10 +113,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '0713',
     gstRate: 5,
     stockQty: 15000,
-    supplierName: 'Laxmi Pulses & Dal Mills',
-    supplierLocation: 'Latur, MH',
-    supplierState: 'Maharashtra',
-    supplierType: 'Manufacturer',
     isFeatured: false,
   },
   {
@@ -153,10 +134,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '0713',
     gstRate: 5,
     stockQty: 12000,
-    supplierName: 'Himalayan Agro Traders',
-    supplierLocation: 'Delhi NCR',
-    supplierState: 'Delhi',
-    supplierType: 'Wholesaler',
     isFeatured: false,
   },
   {
@@ -178,10 +155,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '1514',
     gstRate: 5,
     stockQty: 18000,
-    supplierName: 'Sarson Oil Mills',
-    supplierLocation: 'Alwar, RJ',
-    supplierState: 'Rajasthan',
-    supplierType: 'Manufacturer',
     isFeatured: false,
   },
   {
@@ -203,10 +176,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '1507',
     gstRate: 5,
     stockQty: 22000,
-    supplierName: 'Goldfeed Oils Pvt. Ltd.',
-    supplierLocation: 'Indore, MP',
-    supplierState: 'Madhya Pradesh',
-    supplierType: 'Manufacturer',
     isFeatured: true,
   },
   {
@@ -228,10 +197,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '0405',
     gstRate: 12,
     stockQty: 8000,
-    supplierName: 'Karnal Dairy Cooperative',
-    supplierLocation: 'Karnal, HR',
-    supplierState: 'Haryana',
-    supplierType: 'Manufacturer',
     isFeatured: true,
   },
   {
@@ -253,10 +218,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '1512',
     gstRate: 5,
     stockQty: 16000,
-    supplierName: 'Deccan Edible Oils',
-    supplierLocation: 'Pune, MH',
-    supplierState: 'Maharashtra',
-    supplierType: 'Distributor',
     isFeatured: false,
   },
   {
@@ -278,10 +239,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '1701',
     gstRate: 5,
     stockQty: 50000,
-    supplierName: 'Sahyadri Sugar Works',
-    supplierLocation: 'Kolhapur, MH',
-    supplierState: 'Maharashtra',
-    supplierType: 'Manufacturer',
     isFeatured: false,
   },
   {
@@ -303,10 +260,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '0910',
     gstRate: 5,
     stockQty: 14000,
-    supplierName: 'Salem Spice Processors',
-    supplierLocation: 'Erode, TN',
-    supplierState: 'Tamil Nadu',
-    supplierType: 'Manufacturer',
     isFeatured: true,
   },
   {
@@ -328,10 +281,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '0904',
     gstRate: 5,
     stockQty: 11000,
-    supplierName: 'Guntur Mirchi Exports',
-    supplierLocation: 'Guntur, AP',
-    supplierState: 'Andhra Pradesh',
-    supplierType: 'Manufacturer',
     isFeatured: false,
   },
   {
@@ -353,10 +302,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '0910',
     gstRate: 5,
     stockQty: 7500,
-    supplierName: 'Khari Baoli Spice House',
-    supplierLocation: 'Delhi NCR',
-    supplierState: 'Delhi',
-    supplierType: 'Wholesaler',
     isFeatured: false,
   },
   {
@@ -378,10 +323,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '2501',
     gstRate: 0,
     stockQty: 80000,
-    supplierName: 'Sagar Salts Pvt. Ltd.',
-    supplierLocation: 'Gandhidham, GJ',
-    supplierState: 'Gujarat',
-    supplierType: 'Manufacturer',
     isFeatured: false,
   },
   {
@@ -403,10 +344,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '0713',
     gstRate: 5,
     stockQty: 19000,
-    supplierName: 'Laxmi Pulses & Dal Mills',
-    supplierLocation: 'Akola, MH',
-    supplierState: 'Maharashtra',
-    supplierType: 'Manufacturer',
     isFeatured: false,
   },
   {
@@ -428,10 +365,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '0713',
     gstRate: 5,
     stockQty: 17000,
-    supplierName: 'Marwar Pulses Co.',
-    supplierLocation: 'Jodhpur, RJ',
-    supplierState: 'Rajasthan',
-    supplierType: 'Wholesaler',
     isFeatured: false,
   },
   {
@@ -453,10 +386,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '1106',
     gstRate: 5,
     stockQty: 20000,
-    supplierName: 'Annapurna Agro Mills',
-    supplierLocation: 'Indore, MP',
-    supplierState: 'Madhya Pradesh',
-    supplierType: 'Manufacturer',
     isFeatured: false,
   },
   {
@@ -478,10 +407,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '1101',
     gstRate: 5,
     stockQty: 30000,
-    supplierName: 'Maharashtra Roller Flour Mills',
-    supplierLocation: 'Nashik, MH',
-    supplierState: 'Maharashtra',
-    supplierType: 'Manufacturer',
     isFeatured: false,
   },
   {
@@ -503,10 +428,6 @@ const INITIAL_PRODUCTS = [
     hsnCode: '0909',
     gstRate: 5,
     stockQty: 9000,
-    supplierName: 'Unjha Spice Traders',
-    supplierLocation: 'Unjha, GJ',
-    supplierState: 'Gujarat',
-    supplierType: 'Wholesaler',
     isFeatured: false,
   },
 ];
@@ -523,25 +444,26 @@ async function seed() {
   await connectDB();
 
   await StoreSettings.getSettings();
+  await LegalPage.ensureDefaults();
 
   for (const item of INITIAL_PRODUCTS) {
     await Product.findOneAndUpdate({ sku: item.sku }, { $setOnInsert: item }, { upsert: true });
   }
-  console.log(`[Seed] Upserted ${INITIAL_PRODUCTS.length} wholesale products.`);
+  console.log(`[Seed] Upserted ${INITIAL_PRODUCTS.length} wholesale products and verified legal defaults.`);
 
   const existingAdmin = await User.findOne({ email: adminEmail });
   if (!existingAdmin) {
     await User.create({
-      businessName: 'BulkSetu Admin HQ',
-      ownerName: 'Platform Administrator',
+      businessName: 'BulkSetu Private Limited',
+      ownerName: 'Vivek Bhardwaj',
       email: adminEmail,
-      phone: '+91 98000 00000',
-      gstin: '27AAACB1234F1Z5',
+      phone: '+91 8527552956',
+      gstin: '',
       buyerType: 'Wholesaler',
       password: adminPassword,
       role: 'admin',
     });
-    console.log(`[Seed] Created Admin account: ${adminEmail}`);
+    console.log('[Seed] Created Admin account.');
   }
 
   if (process.env.NODE_ENV === 'production') {
@@ -562,7 +484,7 @@ async function seed() {
 
 if (require.main === module) {
   seed().catch((err) => {
-    console.error('[Seed Error]', err);
+    console.error('[Seed Error]', err?.code || 'SEED_FAILED');
     process.exit(1);
   });
 }

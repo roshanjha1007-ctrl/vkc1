@@ -16,9 +16,9 @@ function streamGstInvoicePdf(order, res) {
   doc.pipe(res);
 
   // Header band
-  doc.rect(40, 36, 515, 58).fill('#1E4C9A');
+  doc.rect(40, 36, 515, 58).fill('#0B2A63');
   doc.fillColor('#FFFFFF').fontSize(20).font('Helvetica-Bold').text('BulkSetu', 54, 48);
-  doc.fillColor('#F5821F').fontSize(9).font('Helvetica-Bold').text('B2B MARKETPLACE', 54, 72);
+  doc.fillColor('#F97316').fontSize(9).font('Helvetica-Bold').text('DIRECT B2B WHOLESALE', 54, 72);
   doc
     .fillColor('#FFFFFF')
     .fontSize(15)
@@ -29,22 +29,30 @@ function streamGstInvoicePdf(order, res) {
     .font('Helvetica')
     .text('Original for Recipient', 360, 68, { width: 180, align: 'right' });
 
-  doc.fillColor('#222222');
+  doc.fillColor('#0F172A');
+
+  const seller = order.sellerSnapshot || {};
+  const sellerName = seller.businessName || 'BulkSetu Private Limited';
+  const sellerAddress = seller.address || 'Kasna, Greater Noida, Uttar Pradesh - 201310, India';
+  const sellerState = seller.state || 'Uttar Pradesh';
+  const sellerEmail = seller.email || 'support@bulksetu.in';
+  const sellerPhone = seller.phone || '+91 8527552956';
+  const sellerGstinLine = seller.gstin ? `GSTIN: ${seller.gstin}\n` : '';
 
   // Seller & Buyer info blocks
   let y = 112;
-  doc.fontSize(9).font('Helvetica-Bold').fillColor('#1E4C9A').text('SELLER DETAILS', 40, y);
+  doc.fontSize(9).font('Helvetica-Bold').fillColor('#0B2A63').text('SELLER DETAILS', 40, y);
   doc.text('BUYER / BILL TO', 225, y);
   doc.text('INVOICE DETAILS', 410, y);
 
   y += 14;
-  doc.font('Helvetica-Bold').fillColor('#222222').fontSize(9);
-  doc.text(order.sellerSnapshot.businessName, 40, y, { width: 175 });
+  doc.font('Helvetica-Bold').fillColor('#0F172A').fontSize(9);
+  doc.text(sellerName, 40, y, { width: 175 });
   doc.text(order.shippingAddress.businessName, 225, y, { width: 175 });
   doc.text(`Invoice: ${order.invoiceNumber}`, 410, y, { width: 145 });
 
-  doc.font('Helvetica').fontSize(8.2).fillColor('#444444');
-  doc.text(`GSTIN: ${order.sellerSnapshot.gstin}\n${order.sellerSnapshot.address}\nState: ${order.sellerSnapshot.state}\n${order.sellerSnapshot.email}`, 40, y + 13, { width: 175 });
+  doc.font('Helvetica').fontSize(8.2).fillColor('#475569');
+  doc.text(`${sellerGstinLine}${sellerAddress}\nState: ${sellerState}\n${sellerEmail} | ${sellerPhone}`, 40, y + 13, { width: 175 });
   doc.text(
     `GSTIN: ${order.shippingAddress.gstin || 'Unregistered / B2B'}\n${order.shippingAddress.line1}\n${order.shippingAddress.city}, ${order.shippingAddress.state} - ${order.shippingAddress.pincode}\nPh: ${order.shippingAddress.phone}`,
     225,
@@ -60,8 +68,8 @@ function streamGstInvoicePdf(order, res) {
 
   // Table Header
   y = 212;
-  doc.rect(40, y, 515, 22).fill('#EEF3FB');
-  doc.fillColor('#1E4C9A').font('Helvetica-Bold').fontSize(8);
+  doc.rect(40, y, 515, 22).fill('#F4F7FC');
+  doc.fillColor('#0B2A63').font('Helvetica-Bold').fontSize(8);
   doc.text('#', 46, y + 7);
   doc.text('Product & Pack', 64, y + 7, { width: 170 });
   doc.text('HSN', 238, y + 7, { width: 42 });
@@ -113,17 +121,17 @@ function streamGstInvoicePdf(order, res) {
     addRow('IGST', fmt(order.totalIgst));
   }
   addRow('Delivery Freight', order.deliveryFee === 0 ? 'FREE' : fmt(order.deliveryFee));
-  doc.moveTo(sumX, y - 2).lineTo(555, y - 2).strokeColor('#1E4C9A').lineWidth(1).stroke();
+  doc.moveTo(sumX, y - 2).lineTo(555, y - 2).strokeColor('#0B2A63').lineWidth(1).stroke();
   y += 4;
   addRow('Grand Total (INR)', fmt(order.grandTotal), true);
 
   // Payment Settlement Ledger
   y += 14;
-  doc.rect(40, y, 515, 76).strokeColor('#C9C9C3').lineWidth(1).stroke();
-  doc.font('Helvetica-Bold').fontSize(9).fillColor('#1E4C9A').text('PAYMENT SETTLEMENT LEDGER', 52, y + 10);
+  doc.rect(40, y, 515, 76).strokeColor('#CBD5E1').lineWidth(1).stroke();
+  doc.font('Helvetica-Bold').fontSize(9).fillColor('#0B2A63').text('PAYMENT SETTLEMENT LEDGER', 52, y + 10);
   const advancePercent = Number(order.advancePayment.percent ?? (order.grandTotal > 0 ? Math.round((order.advancePayment.amount / order.grandTotal) * 100) : 30));
   const balancePercent = Number(order.balancePayment.percent ?? (order.grandTotal > 0 ? Math.round((order.balancePayment.amount / order.grandTotal) * 100) : 70));
-  doc.font('Helvetica').fontSize(8.5).fillColor('#222222');
+  doc.font('Helvetica').fontSize(8.5).fillColor('#0F172A');
   doc.text(
     `${advancePercent}% Advance (${order.advancePayment.status}): ${fmt(order.advancePayment.amount)}  |  Ref: ${order.advancePayment.razorpayPaymentId || 'Pending'}`,
     52,
@@ -142,10 +150,10 @@ function streamGstInvoicePdf(order, res) {
     .save()
     .rect(418, y + 20, 122, 34)
     .lineWidth(2)
-    .strokeColor(isPaidFull ? '#1E4C9A' : '#F5821F')
+    .strokeColor(isPaidFull ? '#0B2A63' : '#F97316')
     .stroke();
   doc
-    .fillColor(isPaidFull ? '#1E4C9A' : '#F5821F')
+    .fillColor(isPaidFull ? '#0B2A63' : '#F97316')
     .font('Helvetica-Bold')
     .fontSize(10.5)
     .text(stampText, 418, y + 32, { width: 122, align: 'center' })
@@ -153,11 +161,11 @@ function streamGstInvoicePdf(order, res) {
 
   // Footer
   doc
-    .fillColor('#777777')
+    .fillColor('#64748B')
     .font('Helvetica')
     .fontSize(7.5)
     .text(
-      `This is a computer-generated GST Tax Invoice from ${order.sellerSnapshot.businessName}. Support: ${order.sellerSnapshot.email} | ${order.sellerSnapshot.phone}`,
+      `This is a computer-generated GST Tax Invoice from ${sellerName}. Support: ${sellerEmail} | ${sellerPhone}`,
       40,
       780,
       { width: 515, align: 'center' }

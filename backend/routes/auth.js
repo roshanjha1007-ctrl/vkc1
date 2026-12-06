@@ -33,6 +33,9 @@ const registerSchema = z.object({
     .max(100)
     .regex(/[A-Z]/, 'Password must include an uppercase letter')
     .regex(/[0-9]/, 'Password must include a number'),
+  acceptedTerms: z.literal(true, {
+    errorMap: () => ({ message: 'You must accept the Terms & Conditions, Privacy Policy, and Refund Policy.' }),
+  }),
 });
 
 const loginSchema = z.object({
@@ -60,8 +63,10 @@ router.post('/register', authLimiter, validate(registerSchema), async (req, res,
     if (existing) {
       return res.status(409).json({ error: 'An account with this email already exists.' });
     }
+    const { acceptedTerms: _accepted, ...userInput } = req.body;
     const user = await User.create({
-      ...req.body,
+      ...userInput,
+      consentAcceptedAt: new Date().toISOString(),
       role: 'buyer', // Never allow privilege escalation on register
     });
 

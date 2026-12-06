@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
+import { BulkSetuLogo } from './BrandMark';
 
 /**
- * Handles both live Razorpay Checkout (when real RAZORPAY_KEY_ID is set)
- * and a safe placeholder gateway modal (when RAZORPAY_MOCK_MODE=true during local setup).
+ * Handles live Razorpay Checkout and development sandbox checkout.
  */
 export default function RazorpayModal({
   open,
@@ -31,7 +31,7 @@ export default function RazorpayModal({
       key: import.meta.env.VITE_RAZORPAY_KEY_ID || razorpayData.keyId,
       amount: razorpayData.amount,
       currency: razorpayData.currency || 'INR',
-      name: 'BulkSetu B2B Marketplace',
+      name: 'BulkSetu Private Limited',
       description: title,
       order_id: razorpayData.id,
       prefill: {
@@ -39,7 +39,7 @@ export default function RazorpayModal({
         email: buyer?.email || '',
         contact: buyer?.phone || '',
       },
-      theme: { color: '#1E4C9A' },
+      theme: { color: '#0B2A63' },
       handler: (response) => {
         onSuccess({
           razorpayOrderId: response.razorpay_order_id,
@@ -81,33 +81,33 @@ export default function RazorpayModal({
       <div className="modal-box">
         <div
           className="between"
-          style={{ padding: '14px 18px', background: '#F4F6FA', borderBottom: '1px solid var(--line)' }}
+          style={{ padding: '14px 18px', background: 'var(--navy)', color: '#FFFFFF' }}
         >
           <div className="flex">
-            <span className="logo-mark" style={{ width: 26, height: 26, fontSize: 13 }}>
-              B
-            </span>
-            <b className="dk">BulkSetu Secure Pay · Razorpay</b>
-            {razorpayData.mockMode && <span className="chip chip-org">PLACEHOLDER MODE</span>}
+            <BulkSetuLogo className="bs-logo-svg" />
+            <div>
+              <b style={{ fontSize: 15 }}>BulkSetu Secure Pay · Razorpay</b>
+              <div style={{ fontSize: 11, color: '#BFDBFE' }}>BulkSetu Private Limited</div>
+            </div>
           </div>
           <button type="button" className="btn btn-sm" onClick={onClose} disabled={processing}>
             ✕
           </button>
         </div>
 
-        <div style={{ padding: 18 }}>
-          <div className="mut" style={{ fontSize: 12, marginBottom: 10 }}>
+        <div style={{ padding: 20 }}>
+          <div className="mut" style={{ fontSize: 12.5, marginBottom: 12 }}>
             {subtitle}
           </div>
 
           <div className="split-now mb-2">
-            <div style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--org-d)', letterSpacing: 1 }}>
+            <div style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--org-d)', letterSpacing: '0.06em' }}>
               {title.toUpperCase()}
             </div>
-            <div style={{ fontSize: 26, fontWeight: 900, color: 'var(--dark)', margin: '2px 0' }}>
+            <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--navy)', margin: '2px 0' }}>
               ₹{Number(amountInr).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
             </div>
-            <div className="mut" style={{ fontSize: 11.5 }}>
+            <div className="mut" style={{ fontSize: 12 }}>
               Order total incl. GST: ₹{Number(orderTotalInr).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
             </div>
           </div>
@@ -123,10 +123,10 @@ export default function RazorpayModal({
                     alignItems: 'center',
                     gap: 10,
                     padding: '10px 12px',
-                    borderRadius: 6,
+                    borderRadius: 8,
                     cursor: 'pointer',
                     border: selectedMethod === m ? '2px solid var(--org)' : '1px solid var(--line-d)',
-                    background: selectedMethod === m ? '#FFFDF9' : '#fff',
+                    background: selectedMethod === m ? 'var(--org-soft)' : '#FFFFFF',
                   }}
                 >
                   <input type="radio" checked={selectedMethod === m} onChange={() => setSelectedMethod(m)} />
@@ -137,21 +137,14 @@ export default function RazorpayModal({
             </div>
           )}
 
-          <button
-            type="button"
-            className="btn btn-org btn-block"
-            disabled={processing}
-            onClick={handlePay}
-          >
+          <button type="button" className="btn btn-org btn-block btn-lg" disabled={processing} onClick={handlePay}>
             {processing
               ? 'Verifying Payment...'
               : `Pay ₹${Number(amountInr).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`}
           </button>
 
           <p className="mut mt-1" style={{ fontSize: 11, textAlign: 'center' }}>
-            {razorpayData.mockMode
-              ? 'Placeholder mode active. Add real RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET in backend/.env and set RAZORPAY_MOCK_MODE=false for live payments.'
-              : 'Secured by Razorpay PCI-DSS Gateway · 256-bit SSL · No auto-debit.'}
+            Secured by Razorpay PCI-DSS Gateway · 256-bit SSL · No auto-debit.
           </p>
         </div>
       </div>

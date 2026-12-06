@@ -12,8 +12,6 @@ const ALL_CATEGORIES = [
   'Flour & Besan',
 ];
 
-const SUPPLIER_TYPES = ['Manufacturer', 'Wholesaler', 'Distributor'];
-
 export default function ProductList() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [products, setProducts] = useState([]);
@@ -25,8 +23,6 @@ export default function ProductList() {
   const search = searchParams.get('search') || '';
   const sort = searchParams.get('sort') || 'price_asc';
   const maxMoq = searchParams.get('maxMoq') || '';
-  const supplierType = searchParams.get('supplierType') || '';
-  const verifiedOnly = searchParams.get('verifiedOnly') === 'true';
   const page = Math.max(1, Number(searchParams.get('page')) || 1);
   const pageSize = 24;
   const pages = Math.ceil(total / pageSize);
@@ -39,8 +35,6 @@ export default function ProductList() {
     if (search) params.set('search', search);
     if (sort) params.set('sort', sort);
     if (maxMoq) params.set('maxMoq', maxMoq);
-    if (supplierType) params.set('supplierType', supplierType);
-    if (verifiedOnly) params.set('verifiedOnly', 'true');
     params.set('page', String(page));
     params.set('limit', String(pageSize));
 
@@ -55,7 +49,7 @@ export default function ProductList() {
         setError(e.response?.data?.error || 'Could not load products. Please try again.');
       })
       .finally(() => setLoading(false));
-  }, [category, search, sort, maxMoq, supplierType, verifiedOnly, page]);
+  }, [category, search, sort, maxMoq, page]);
 
   const updateParam = (key, value) => {
     const next = new URLSearchParams(searchParams);
@@ -68,41 +62,68 @@ export default function ProductList() {
   return (
     <div className="container mt-3">
       <div className="mut mb-2" style={{ fontSize: 12 }}>
-        <Link to="/">Home</Link> / <b className="dk">{category || 'All Wholesale Staples'}</b>
+        <Link to="/">Home</Link> &gt;{' '}
+        <b style={{ color: 'var(--navy)' }}>{category || 'Wholesale Grocery & Staples Catalog'}</b>
       </div>
 
-      <div className="flex layout-sidebar" style={{ alignItems: 'flex-start', gap: 20 }}>
-        {/* Filters Sidebar */}
-        <aside className="panel sidebar-col" style={{ width: 255, flexShrink: 0 }}>
-          <div className="between mb-2">
-            <b className="dk" style={{ fontSize: 15 }}>
-              Filters
-            </b>
+      <div className="between mb-3">
+        <div>
+          <h1 style={{ fontSize: 24, fontWeight: 800, color: 'var(--navy)' }}>
+            {category || 'Wholesale Staples Catalog'}
+          </h1>
+          <p className="mut" style={{ fontSize: 12.5, marginTop: 2 }}>
+            Direct 1P supply by BulkSetu Private Limited with tiered bulk slab pricing and GST invoices.
+          </p>
+        </div>
+      </div>
+
+      <div className="flex layout-sidebar" style={{ alignItems: 'flex-start', gap: 22 }}>
+        {/* Filter Sidebar */}
+        <aside className="panel sidebar-col" style={{ width: 265, flexShrink: 0 }}>
+          <div className="between mb-2" style={{ paddingBottom: 10, borderBottom: '1px solid var(--line)' }}>
+            <b style={{ fontSize: 15, color: 'var(--navy)' }}>Filters</b>
             <button
               type="button"
-              className="btn btn-sm"
+              style={{
+                background: 'transparent',
+                border: 0,
+                color: 'var(--org-d)',
+                fontWeight: 700,
+                fontSize: 12,
+                cursor: 'pointer',
+              }}
               onClick={() => setSearchParams({})}
             >
-              Clear all
+              Reset
             </button>
           </div>
 
-          <div style={{ paddingBottom: 14, marginBottom: 14, borderBottom: '1px dashed var(--line)' }}>
+          <div style={{ paddingBottom: 14, marginBottom: 14, borderBottom: '1px solid var(--line)' }}>
             <div className="label">Category</div>
-            {ALL_CATEGORIES.map((c) => (
-              <label key={c} className="flex mt-1" style={{ cursor: 'pointer', fontSize: 13 }}>
-                <input
-                  type="radio"
-                  name="cat"
-                  checked={category === c}
-                  onChange={() => updateParam('category', c)}
-                />
-                <span>{c}</span>
-              </label>
-            ))}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+              <button
+                type="button"
+                className={`btn btn-sm ${!category ? 'btn-navy' : ''}`}
+                style={{ justifyContent: 'flex-start' }}
+                onClick={() => updateParam('category', '')}
+              >
+                All Wholesale Items
+              </button>
+              {ALL_CATEGORIES.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  className={`btn btn-sm ${category === c ? 'btn-navy' : ''}`}
+                  style={{ justifyContent: 'flex-start' }}
+                  onClick={() => updateParam('category', c)}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div style={{ paddingBottom: 14, marginBottom: 14, borderBottom: '1px dashed var(--line)' }}>
+          <div>
             <div className="label">Max MOQ (kg / litre)</div>
             <select
               className="input"
@@ -115,45 +136,18 @@ export default function ProductList() {
               <option value="500">Up to 500</option>
             </select>
           </div>
-
-          <div style={{ paddingBottom: 14, marginBottom: 14, borderBottom: '1px dashed var(--line)' }}>
-            <div className="label">Supplier Type</div>
-            <select
-              className="input"
-              value={supplierType}
-              onChange={(e) => updateParam('supplierType', e.target.value)}
-            >
-              <option value="">All Suppliers</option>
-              {SUPPLIER_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <label className="flex" style={{ cursor: 'pointer', fontSize: 13 }}>
-            <input
-              type="checkbox"
-              checked={verifiedOnly}
-              onChange={(e) => updateParam('verifiedOnly', e.target.checked ? 'true' : '')}
-            />
-            <b>Verified suppliers only</b>
-          </label>
         </aside>
 
         {/* Results Grid */}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="between mb-2">
-            <div>
-              <b className="dk" style={{ fontSize: 16 }}>
-                {total} products
-              </b>
+          <div className="panel between mb-2" style={{ padding: '12px 16px' }}>
+            <div style={{ fontSize: 13 }}>
+              Showing <b style={{ color: 'var(--navy)' }}>{total}</b> wholesale items
               {search && <span className="mut"> matching &ldquo;{search}&rdquo;</span>}
             </div>
             <select
               className="input"
-              style={{ width: 220 }}
+              style={{ width: 225 }}
               value={sort}
               onChange={(e) => updateParam('sort', e.target.value)}
             >
@@ -165,11 +159,13 @@ export default function ProductList() {
           </div>
 
           {error ? (
-            <div className="alert alert-err" role="alert">{error}</div>
+            <div className="alert alert-err" role="alert">
+              {error}
+            </div>
           ) : loading ? (
             <div className="panel">Loading wholesale catalog...</div>
           ) : products.length === 0 ? (
-            <div className="panel">No products match your filters. Try clearing filters.</div>
+            <div className="panel">No products match your filters. Try resetting filters.</div>
           ) : (
             <div className="grid-3">
               {products.map((p) => (
@@ -177,11 +173,28 @@ export default function ProductList() {
               ))}
             </div>
           )}
+
           {!error && !loading && pages > 1 && (
             <div className="between mt-2" aria-label="Product pages">
-              <button type="button" className="btn btn-sm" disabled={page <= 1} onClick={() => updateParam('page', String(page - 1))}>Previous</button>
-              <span className="mut">Page {page} of {pages}</span>
-              <button type="button" className="btn btn-sm" disabled={page >= pages} onClick={() => updateParam('page', String(page + 1))}>Next</button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={page <= 1}
+                onClick={() => updateParam('page', String(page - 1))}
+              >
+                Previous
+              </button>
+              <span className="mut">
+                Page {page} of {pages}
+              </span>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={page >= pages}
+                onClick={() => updateParam('page', String(page + 1))}
+              >
+                Next
+              </button>
             </div>
           )}
         </div>

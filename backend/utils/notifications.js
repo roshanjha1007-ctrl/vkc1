@@ -24,7 +24,6 @@ function getTwilioClient() {
 async function sendSms({ to, body }) {
   const client = getTwilioClient();
   if (!client) {
-    console.log(`[Twilio SMS Placeholder] To: ${to} | Body: ${body}`);
     return { queued: false, placeholder: true };
   }
   try {
@@ -36,8 +35,9 @@ async function sendSms({ to, body }) {
     });
     return { queued: true, sid: msg.sid };
   } catch (err) {
-    console.error('[Twilio SMS Error]', err.message);
-    return { queued: false, error: err.message };
+    const code = /^[A-Z0-9_]+$/i.test(String(err.code || '')) ? err.code : 'SMS_SEND_FAILED';
+    console.error(`[Twilio SMS] Delivery failed (${code}).`);
+    return { queued: false, error: code };
   }
 }
 
@@ -101,11 +101,17 @@ async function notifyOrderEvent({ user, order, eventType, extraNote = '' }) {
     },
   };
 
+  const footerSignature = `<hr style="border:none;border-top:1px solid #e2e8f0;margin:16px 0;" />
+    <p style="font-size:12px;color:#475569;">
+      <b>BulkSetu Private Limited</b> · Kasna, Greater Noida, Uttar Pradesh - 201310, India<br/>
+      Order Support: support@bulksetu.in · +91 8527552956 · General Inquiries: info@bulksetu.in
+    </p>`;
+
   const tpl = templates[eventType];
   if (!tpl) return;
 
   await Promise.allSettled([
-    sendEmail({ to: user.email, subject: tpl.subject, html: tpl.html, text: tpl.sms }),
+    sendEmail({ to: user.email, subject: tpl.subject, html: `${tpl.html}${footerSignature}`, text: tpl.sms }),
     sendSms({ to: user.phone, body: tpl.sms }),
   ]);
 }

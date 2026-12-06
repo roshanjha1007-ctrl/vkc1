@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/client';
 import CategoryImage from '../components/CategoryImage';
+import { useStoreSettings } from '../context/StoreSettingsContext';
 
 export default function Categories() {
+  const { settings } = useStoreSettings();
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -19,38 +21,134 @@ export default function Categories() {
   return (
     <div className="container mt-3">
       <div className="mut mb-2" style={{ fontSize: 12 }}>
-        <Link to="/">Home</Link> / <b className="dk">All Categories</b>
+        <Link to="/">Home</Link> &gt; <b style={{ color: 'var(--navy)' }}>All Categories</b>
       </div>
-      <div className="between mb-2">
-        <h1 className="dk" style={{ fontSize: 22, fontWeight: 900 }}>
-          Browse by Category
-        </h1>
-        <span className="mut">{categories.length} wholesale departments</span>
+
+      <div className="between mb-3">
+        <div>
+          <h1 style={{ fontSize: 24, fontWeight: 800, color: 'var(--navy)' }}>All Categories</h1>
+          <p className="mut" style={{ fontSize: 12.5, marginTop: 2 }}>
+            Direct wholesale staples supplied by {settings.businessName || 'BulkSetu Private Limited'}.
+          </p>
+        </div>
+        <span className="chip chip-navy">{categories.length} wholesale departments</span>
       </div>
 
       {error ? (
-        <div className="alert alert-err" role="alert">{error}</div>
+        <div className="alert alert-err" role="alert">
+          {error}
+        </div>
       ) : loading ? (
         <div className="panel">Loading categories...</div>
       ) : categories.length === 0 ? (
         <div className="panel">No categories are available right now.</div>
       ) : (
-        <div className="grid-3">
-          {categories.map((c) => (
-            <Link key={c.name} to={`/products?category=${encodeURIComponent(c.name)}`} className="pcard">
-              <div className="category-image-wrap">
-                <CategoryImage category={c.name} />
-                <span className="category-image-title">{c.name}</span>
-                <span className="cat-tag">Starting from ₹{c.minPrice}</span>
-              </div>
-              <div className="pcard-body between">
-                <span className="mut">{c.count} wholesale products</span>
-                <span style={{ color: 'var(--navy)', fontWeight: 700, fontSize: 13 }}>View Products →</span>
-              </div>
-            </Link>
-          ))}
+        <div className="flex layout-sidebar" style={{ alignItems: 'flex-start', gap: 24 }}>
+          {/* Left Sticky Sidebar */}
+          <aside
+            className="panel sidebar-col"
+            style={{ width: 265, flexShrink: 0, padding: 0, overflow: 'hidden' }}
+          >
+            <div
+              style={{
+                background: 'var(--navy)',
+                color: '#FFFFFF',
+                padding: '13px 16px',
+                fontWeight: 700,
+                fontSize: 14,
+              }}
+            >
+              All Categories
+            </div>
+            <div>
+              {categories.map((c, idx) => (
+                <Link
+                  key={c.name}
+                  to={`/products?category=${encodeURIComponent(c.name)}`}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '11px 16px',
+                    fontSize: 12.5,
+                    fontWeight: idx === 0 ? 700 : 500,
+                    color: idx === 0 ? 'var(--org-d)' : '#334155',
+                    background: idx === 0 ? 'var(--org-soft)' : '#FFFFFF',
+                    borderBottom: '1px solid var(--line)',
+                  }}
+                >
+                  <span>{c.name}</span>
+                  <span className="mut">›</span>
+                </Link>
+              ))}
+              <Link
+                to="/products"
+                style={{
+                  display: 'block',
+                  padding: '12px 16px',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  color: 'var(--navy)',
+                  background: 'var(--soft-blue)',
+                  textAlign: 'center',
+                }}
+              >
+                ⊞ View All Products
+              </Link>
+            </div>
+          </aside>
+
+          {/* Right Category Grid */}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="grid-3">
+              {categories.map((c) => (
+                <Link
+                  key={c.name}
+                  to={`/products?category=${encodeURIComponent(c.name)}`}
+                  className="pcard"
+                >
+                  <div className="category-image-wrap">
+                    <CategoryImage category={c.name} />
+                    <span className="category-image-title">{c.name}</span>
+                    <span className="cat-tag">From ₹{c.minPrice}</span>
+                  </div>
+                  <div className="pcard-body between" style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <span className="mut" style={{ fontSize: 12 }}>
+                      {c.count} wholesale products
+                    </span>
+                    <span style={{ color: 'var(--navy)', fontWeight: 700, fontSize: 12.5 }}>
+                      View Products <span style={{ color: 'var(--org)' }}>→</span>
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
         </div>
       )}
+
+      {/* Trust Strip */}
+      <div className="panel mt-4">
+        <div className="grid-5" style={{ gap: 14 }}>
+          {[
+            ['🏭', 'Direct 1P Supply', 'BulkSetu Private Limited'],
+            ['🏷️', 'Best Bulk Prices', 'Tiered slab discounts'],
+            ['🔒', 'Secure Payments', 'Razorpay PCI-DSS gateway'],
+            ['🧾', 'GST Tax Invoices', 'CGST/SGST & IGST PDF'],
+            ['🎧', 'Dedicated Support', settings.supportPhone],
+          ].map(([ico, title, sub]) => (
+            <div key={title} className="flex" style={{ gap: 10 }}>
+              <span style={{ fontSize: 22 }}>{ico}</span>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 12.5, color: 'var(--navy)' }}>{title}</div>
+                <div className="mut" style={{ fontSize: 11.5 }}>
+                  {sub}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

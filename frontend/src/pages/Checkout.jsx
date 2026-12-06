@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useStoreSettings } from '../context/StoreSettingsContext';
 import RazorpayModal from '../components/RazorpayModal';
 import CategoryImage from '../components/CategoryImage';
 import { getCartQuantityErrors } from '../utils/quantityValidation';
@@ -20,6 +21,7 @@ const INDIAN_STATES = [
 export default function Checkout() {
   const { user } = useAuth();
   const { items, clearCart } = useCart();
+  const { settings } = useStoreSettings();
   const navigate = useNavigate();
 
   const defaultAddr = user?.addresses?.find((a) => a.isDefault) || user?.addresses?.[0];
@@ -30,15 +32,16 @@ export default function Checkout() {
     line1: defaultAddr?.line1 || '',
     landmark: defaultAddr?.landmark || '',
     city: defaultAddr?.city || '',
-    state: defaultAddr?.state || 'Maharashtra',
+    state: defaultAddr?.state || settings.state || 'Uttar Pradesh',
     pincode: defaultAddr?.pincode || '',
     gstin: defaultAddr?.gstin || user?.gstin || '',
   });
   const [deliverySpeed, setDeliverySpeed] = useState('standard');
   const [poNumber, setPoNumber] = useState('');
   const [deliveryInstructions, setDeliveryInstructions] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [preview, setPreview] = useState(null);
-  const [sellerState, setSellerState] = useState('Maharashtra');
+  const [sellerState, setSellerState] = useState(settings.state || 'Uttar Pradesh');
   const [error, setError] = useState('');
   const [previewError, setPreviewError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -70,7 +73,13 @@ export default function Checkout() {
   if (items.length === 0 && !pendingOrder) {
     return (
       <div className="container mt-3">
-        <div className="panel">Your cart is empty. Add products before checking out.</div>
+        <div className="panel" style={{ textAlign: 'center', padding: 40 }}>
+          <h2 style={{ color: 'var(--navy)' }}>Your cart is empty</h2>
+          <p className="mut mt-1">Add wholesale staples before checking out.</p>
+          <Link to="/products" className="btn btn-navy mt-2">
+            Browse Wholesale Catalog
+          </Link>
+        </div>
       </div>
     );
   }
@@ -79,6 +88,10 @@ export default function Checkout() {
     e.preventDefault();
     if (quantityErrors.length) {
       setError(quantityErrors.map((item) => `${item.productName}: ${item.message}`).join(' '));
+      return;
+    }
+    if (!acceptedTerms) {
+      setError('Please accept the Terms & Conditions, Privacy Policy, and Refund Policy to place your order.');
       return;
     }
     setError('');
@@ -90,25 +103,40 @@ export default function Checkout() {
         deliverySpeed,
         poNumber,
         deliveryInstructions,
+        acceptedTerms: true,
       };
       const fingerprint = JSON.stringify(payload);
       if (!checkoutKey.current || checkoutKey.current.fingerprint !== fingerprint) {
         let stored;
-        try { stored = JSON.parse(sessionStorage.getItem(checkoutStorageKey) || 'null'); } catch { stored = null; }
-        const key = stored?.fingerprint === fingerprint
-          ? stored.key
-          : globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+        try {
+          stored = JSON.parse(sessionStorage.getItem(checkoutStorageKey) || 'null');
+        } catch {
+          stored = null;
+        }
+        const key =
+          stored?.fingerprint === fingerprint
+            ? stored.key
+            : globalThis.crypto?.randomUUID?.() ||
+              `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
         checkoutKey.current = { fingerprint, key };
-        try { sessionStorage.setItem(checkoutStorageKey, JSON.stringify(checkoutKey.current)); } catch { /* server idempotency still protects same-tab retries */ }
+        try {
+          sessionStorage.setItem(checkoutStorageKey, JSON.stringify(checkoutKey.current));
+        } catch {
+          /* server idempotency still protects same-tab retries */
+        }
       }
-      const { data } = await api.post('/orders', {
-        ...payload,
-      }, { headers: { 'Idempotency-Key': checkoutKey.current.key } });
+      const { data } = await api.post(
+        '/orders',
+        payload,
+        { headers: { 'Idempotency-Key': checkoutKey.current.key } }
+      );
       setPendingOrder(data.order);
       setRzpData(data.razorpay);
     } catch (err) {
       const details = err.response?.data?.details;
-      setError(details ? details.map((d) => `${d.field}: ${d.message}`).join(' | ') : err.response?.data?.error || 'Checkout failed.');
+      setError(
+        details ? details.map((d) => `${d.field}: ${d.message}`).join(' | ') : err.response?.data?.error || 'Checkout failed.'
+      );
     } finally {
       setBusy(false);
     }
@@ -117,7 +145,11 @@ export default function Checkout() {
   const handlePaymentSuccess = async (paymentPayload) => {
     try {
       await api.post(`/orders/${pendingOrder._id}/verify-advance`, paymentPayload);
-      try { sessionStorage.removeItem(checkoutStorageKey); } catch { /* storage may be unavailable */ }
+      try {
+        sessionStorage.removeItem(checkoutStorageKey);
+      } catch {
+        /* storage may be unavailable */
+      }
       clearCart();
       navigate(`/order/${pendingOrder._id}/confirmed`);
     } catch (err) {
@@ -128,28 +160,51 @@ export default function Checkout() {
 
   return (
     <div className="container mt-3">
-      <h1 className="dk mb-2" style={{ fontSize: 22, fontWeight: 900 }}>
+      <div className="mut mb-2" style={{ fontSize: 12 }}>
+        <Link to="/">Home</Link> &gt; <Link to="/cart">Cart</Link> &gt; <b style={{ color: 'var(--navy)' }}>Checkout</b>
+      </div>
+
+      <h1 className="mb-2" style={{ fontSize: 24, fontWeight: 800, color: 'var(--navy)' }}>
         Checkout — Delivery, GST &amp; Payment Split
       </h1>
+
+      <div className="checkout-steps">
+        <div className="checkout-step done">1. Review Cart ✓</div>
+        <div className="checkout-step active">2. GST &amp; Delivery</div>
+        <div className="checkout-step">3. Razorpay Advance Payment</div>
+      </div>
+
       {quantityErrors.length > 0 && (
         <div className="alert alert-err" role="alert">
           <b>Update these quantities before checkout:</b>
           <ul className="quantity-error-list">
-            {quantityErrors.map((item) => <li key={item.productId}>{item.productName}: {item.message}</li>)}
+            {quantityErrors.map((item) => (
+              <li key={item.productId}>
+                {item.productName}: {item.message}
+              </li>
+            ))}
           </ul>
         </div>
       )}
-      {error && <div className="alert alert-err">{error}</div>}
-      {previewError && <div className="alert alert-err" role="alert">{previewError}</div>}
+      {error && (
+        <div className="alert alert-err" role="alert">
+          {error}
+        </div>
+      )}
+      {previewError && (
+        <div className="alert alert-err" role="alert">
+          {previewError}
+        </div>
+      )}
 
       <form onSubmit={handlePlaceOrder} className="flex layout-sidebar" style={{ alignItems: 'flex-start', gap: 22 }}>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16 }}>
           {/* Delivery Address */}
           <div className="panel">
-            <h3 className="dk mb-2" style={{ fontSize: 15, fontWeight: 800 }}>
+            <h3 className="mb-2" style={{ fontSize: 16, fontWeight: 800, color: 'var(--navy)' }}>
               1. Billing &amp; Delivery Address
             </h3>
-            <div className="grid-2" style={{ gap: 10 }}>
+            <div className="grid-2" style={{ gap: 12 }}>
               <div>
                 <label className="label">Business Name</label>
                 <input
@@ -182,23 +237,23 @@ export default function Checkout() {
                 <input
                   className="input"
                   maxLength={15}
-                  placeholder="27AAACG4321K1Z8"
+                  placeholder="09AABCU9603R1ZM"
                   value={address.gstin}
                   onChange={(e) => setAddress({ ...address, gstin: e.target.value.toUpperCase() })}
                 />
               </div>
             </div>
-            <div className="mt-1">
+            <div className="mt-2">
               <label className="label">Street / Shop / Warehouse Address</label>
               <input
                 className="input"
                 required
-                placeholder="Shop 14-16, Wholesale Market..."
+                placeholder="Shop / Warehouse address..."
                 value={address.line1}
                 onChange={(e) => setAddress({ ...address, line1: e.target.value })}
               />
             </div>
-            <div className="grid-3 mt-1" style={{ gap: 10 }}>
+            <div className="grid-3 mt-2" style={{ gap: 12 }}>
               <div>
                 <label className="label">City</label>
                 <input
@@ -228,7 +283,7 @@ export default function Checkout() {
                   className="input"
                   required
                   pattern="[1-9][0-9]{5}"
-                  placeholder="400703"
+                  placeholder="201310"
                   value={address.pincode}
                   onChange={(e) => setAddress({ ...address, pincode: e.target.value })}
                 />
@@ -238,17 +293,18 @@ export default function Checkout() {
 
           {/* Delivery Speed */}
           <div className="panel">
-            <h3 className="dk mb-2" style={{ fontSize: 15, fontWeight: 800 }}>
+            <h3 className="mb-2" style={{ fontSize: 16, fontWeight: 800, color: 'var(--navy)' }}>
               2. Freight Option
             </h3>
-            <div className="grid-2" style={{ gap: 10 }}>
+            <div className="grid-2" style={{ gap: 12 }}>
               <label
                 onClick={() => setDeliverySpeed('standard')}
                 style={{
-                  padding: 12,
-                  borderRadius: 8,
+                  padding: 14,
+                  borderRadius: 10,
                   cursor: 'pointer',
                   border: deliverySpeed === 'standard' ? '2px solid var(--navy)' : '1px solid var(--line-d)',
+                  background: deliverySpeed === 'standard' ? 'var(--soft-blue)' : '#FFFFFF',
                 }}
               >
                 <input
@@ -256,18 +312,19 @@ export default function Checkout() {
                   checked={deliverySpeed === 'standard'}
                   onChange={() => setDeliverySpeed('standard')}
                 />{' '}
-                <b className="dk">Standard Bulk Freight</b>
+                <b style={{ color: 'var(--navy)' }}>Standard Bulk Freight</b>
                 <div className="mut" style={{ fontSize: 12, marginTop: 4 }}>
-                  FREE on orders ≥ ₹50,000
+                  FREE on orders ≥ ₹{Number(settings.freeDeliveryThreshold || 50000).toLocaleString('en-IN')}
                 </div>
               </label>
               <label
                 onClick={() => setDeliverySpeed('express')}
                 style={{
-                  padding: 12,
-                  borderRadius: 8,
+                  padding: 14,
+                  borderRadius: 10,
                   cursor: 'pointer',
                   border: deliverySpeed === 'express' ? '2px solid var(--navy)' : '1px solid var(--line-d)',
+                  background: deliverySpeed === 'express' ? 'var(--soft-blue)' : '#FFFFFF',
                 }}
               >
                 <input
@@ -275,22 +332,22 @@ export default function Checkout() {
                   checked={deliverySpeed === 'express'}
                   onChange={() => setDeliverySpeed('express')}
                 />{' '}
-                <b className="dk">Express Priority Freight</b>
+                <b style={{ color: 'var(--navy)' }}>Express Priority Freight</b>
                 <div className="mut" style={{ fontSize: 12, marginTop: 4 }}>
-                  Priority dispatch · ₹2,400
+                  Priority dispatch · ₹{Number(settings.expressDeliveryFee || 2400).toLocaleString('en-IN')}
                 </div>
               </label>
             </div>
           </div>
 
-          {/* PO Details */}
+          {/* PO Details & Legal Consent */}
           <div className="panel">
-            <h3 className="dk mb-2" style={{ fontSize: 15, fontWeight: 800 }}>
-              3. Business Details (Optional)
+            <h3 className="mb-2" style={{ fontSize: 16, fontWeight: 800, color: 'var(--navy)' }}>
+              3. Purchase Order &amp; Policy Consent
             </h3>
-            <div className="grid-2" style={{ gap: 10 }}>
+            <div className="grid-2" style={{ gap: 12 }}>
               <div>
-                <label className="label">Purchase Order (PO) Number</label>
+                <label className="label">Purchase Order (PO) Number (optional)</label>
                 <input
                   className="input"
                   placeholder="PO-2026-109"
@@ -299,7 +356,7 @@ export default function Checkout() {
                 />
               </div>
               <div>
-                <label className="label">Unloading / Billing Note</label>
+                <label className="label">Unloading / Billing Note (optional)</label>
                 <input
                   className="input"
                   placeholder="Call warehouse manager before unloading"
@@ -308,64 +365,83 @@ export default function Checkout() {
                 />
               </div>
             </div>
+
+            <label className="consent-box mt-2">
+              <input
+                type="checkbox"
+                required
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+              />
+              <span>
+                I confirm this B2B order with {settings.businessName || 'BulkSetu Private Limited'} and agree to the{' '}
+                <Link to="/terms" target="_blank">Terms &amp; Conditions</Link>,{' '}
+                <Link to="/privacy-policy" target="_blank">Privacy Policy (DPDP Act 2023)</Link>, and{' '}
+                <Link to="/refund-policy" target="_blank">Refund, Cancellation &amp; Dispute Policy</Link>.
+              </span>
+            </label>
           </div>
         </div>
 
         {/* Right Summary & payment split */}
-        <aside className="panel summary-col" style={{ width: 380, flexShrink: 0 }}>
-          <h3 className="dk mb-2" style={{ fontSize: 16, fontWeight: 900 }}>
+        <aside className="panel summary-col" style={{ width: 390, flexShrink: 0 }}>
+          <h3 className="mb-2" style={{ fontSize: 16, fontWeight: 800, color: 'var(--navy)' }}>
             GST &amp; Payment Split Summary
           </h3>
-          {preview && (
+          {preview ? (
             <>
               <div className="alert alert-info" style={{ fontSize: 11.5 }}>
-                Seller State: <b>{sellerState}</b> · Buyer State: <b>{address.state}</b> →{' '}
+                Dispatch State: <b>{sellerState}</b> · Buyer State: <b>{address.state}</b> →{' '}
                 <b>{preview.gstType === 'INTRA_STATE' ? 'Intra-State (CGST + SGST)' : 'Inter-State (IGST)'}</b>
               </div>
 
               {preview.items.map((it) => (
-                <div key={it.sku} className="checkout-preview-item" style={{ fontSize: 12.5, marginBottom: 6 }}>
+                <div key={it.sku} className="checkout-preview-item" style={{ marginBottom: 8 }}>
                   <CategoryImage item={it} className="category-image-checkout" />
-                  <span className="checkout-preview-name">{it.name} ({it.quantity} {it.unit})</span>
+                  <span className="checkout-preview-name">
+                    {it.name} ({it.quantity} {it.unit})
+                  </span>
                   <b>₹{it.taxableAmount.toLocaleString('en-IN')}</b>
                 </div>
               ))}
 
-              <div style={{ borderTop: '1px dashed var(--line)', marginTop: 8, paddingTop: 8 }}>
-                <div className="between" style={{ fontSize: 12.5, marginBottom: 5 }}>
+              <div style={{ borderTop: '1px dashed var(--line-d)', marginTop: 10, paddingTop: 10 }}>
+                <div className="between" style={{ fontSize: 12.5, marginBottom: 6 }}>
                   <span>Taxable Subtotal</span>
                   <b>₹{preview.subtotal.toLocaleString('en-IN')}</b>
                 </div>
                 {preview.gstType === 'INTRA_STATE' ? (
                   <>
-                    <div className="between" style={{ fontSize: 12.5, marginBottom: 5 }}>
+                    <div className="between" style={{ fontSize: 12.5, marginBottom: 6 }}>
                       <span>CGST</span>
                       <b>₹{preview.totalCgst.toLocaleString('en-IN')}</b>
                     </div>
-                    <div className="between" style={{ fontSize: 12.5, marginBottom: 5 }}>
+                    <div className="between" style={{ fontSize: 12.5, marginBottom: 6 }}>
                       <span>SGST</span>
                       <b>₹{preview.totalSgst.toLocaleString('en-IN')}</b>
                     </div>
                   </>
                 ) : (
-                  <div className="between" style={{ fontSize: 12.5, marginBottom: 5 }}>
+                  <div className="between" style={{ fontSize: 12.5, marginBottom: 6 }}>
                     <span>IGST</span>
                     <b>₹{preview.totalIgst.toLocaleString('en-IN')}</b>
                   </div>
                 )}
-                <div className="between" style={{ fontSize: 12.5, marginBottom: 5 }}>
+                <div className="between" style={{ fontSize: 12.5, marginBottom: 6 }}>
                   <span>Bulk Freight</span>
-                  <b>{preview.deliveryFee === 0 ? 'FREE' : `₹${preview.deliveryFee.toLocaleString('en-IN')}`}</b>
+                  <b style={{ color: preview.deliveryFee === 0 ? 'var(--ok)' : 'var(--dark)' }}>
+                    {preview.deliveryFee === 0 ? 'FREE' : `₹${preview.deliveryFee.toLocaleString('en-IN')}`}
+                  </b>
                 </div>
                 <div
                   className="between"
                   style={{
                     borderTop: '1px solid var(--line)',
-                    paddingTop: 8,
+                    paddingTop: 10,
                     marginTop: 6,
-                    fontSize: 16,
-                    fontWeight: 900,
-                    color: 'var(--dark)',
+                    fontSize: 17,
+                    fontWeight: 800,
+                    color: 'var(--navy)',
                   }}
                 >
                   <span>Grand Total</span>
@@ -378,7 +454,7 @@ export default function Checkout() {
                   <span style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--org-d)' }}>
                     PAY NOW · {preview.advancePercent}% ADVANCE
                   </span>
-                  <span style={{ fontSize: 19, fontWeight: 900, color: 'var(--dark)' }}>
+                  <span style={{ fontSize: 20, fontWeight: 800, color: 'var(--navy)' }}>
                     ₹{preview.advanceAmount.toLocaleString('en-IN')}
                   </span>
                 </div>
@@ -392,7 +468,7 @@ export default function Checkout() {
                   <span className="mut" style={{ fontSize: 10.5, fontWeight: 800 }}>
                     AFTER ADMIN APPROVAL · {preview.balancePercent}%
                   </span>
-                  <span style={{ fontSize: 18, fontWeight: 900, color: 'var(--dark)' }}>
+                  <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--dark)' }}>
                     ₹{preview.balanceAmount.toLocaleString('en-IN')}
                   </span>
                 </div>
@@ -401,25 +477,35 @@ export default function Checkout() {
                 </div>
               </div>
 
-              <button type="submit" className="btn btn-org btn-block mt-2" disabled={busy || Boolean(pendingOrder) || quantityErrors.length > 0}>
+              <button
+                type="submit"
+                className="btn btn-org btn-block btn-lg mt-2"
+                disabled={busy || Boolean(pendingOrder) || quantityErrors.length > 0}
+              >
                 {busy
                   ? 'Creating Razorpay Order...'
                   : `Pay ₹${preview.advanceAmount.toLocaleString('en-IN')} (${preview.advancePercent}%) & Place Request`}
               </button>
             </>
+          ) : (
+            <p className="mut">{previewError || 'Calculating GST & totals...'}</p>
           )}
         </aside>
       </form>
 
       {pendingOrder && !rzpData && (
         <div className="alert alert-info mt-2" role="status">
-          Order {pendingOrder.orderNumber} is awaiting advance payment. Resume it from <a href="/my-orders">My Orders</a>; its inventory reservation expires at {new Date(pendingOrder.reservationExpiresAt).toLocaleString('en-IN')}.
+          Order {pendingOrder.orderNumber} is awaiting advance payment. Resume it from{' '}
+          <Link to="/orders" style={{ fontWeight: 700, textDecoration: 'underline' }}>
+            My Orders
+          </Link>
+          ; its inventory reservation expires at {new Date(pendingOrder.reservationExpiresAt).toLocaleString('en-IN')}.
         </div>
       )}
 
       <RazorpayModal
         open={Boolean(rzpData && pendingOrder)}
-        title={`${pendingOrder?.advancePayment?.percent ?? 30}% Advance Payment`}
+        title={`${pendingOrder?.advancePayment?.percent ?? settings.advancePercent ?? 30}% Advance Payment`}
         subtitle={`Order ${pendingOrder?.orderNumber || ''} · ${address.businessName}`}
         amountInr={pendingOrder?.advancePayment?.amount}
         orderTotalInr={pendingOrder?.grandTotal}

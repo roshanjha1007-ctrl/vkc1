@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/client';
+import { useStoreSettings } from '../../context/StoreSettingsContext';
+import MarkdownRenderer from '../../components/MarkdownRenderer';
 
 const CATEGORIES = [
   'Rice & Grains',
@@ -9,6 +11,16 @@ const CATEGORIES = [
   'Spices & Masala',
   'Sugar & Salt',
   'Flour & Besan',
+];
+
+const INDIAN_STATES = [
+  'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat',
+  'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh',
+  'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab',
+  'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand',
+  'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh',
+  'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir', 'Ladakh',
+  'Lakshadweep', 'Puducherry',
 ];
 
 const EMPTY_PRODUCT = {
@@ -27,11 +39,6 @@ const EMPTY_PRODUCT = {
   hsnCode: '1006',
   gstRate: 5,
   stockQty: 5000,
-  supplierName: 'BulkSetu Direct Mill',
-  supplierLocation: 'Navi Mumbai, MH',
-  supplierState: 'Maharashtra',
-  supplierType: 'Manufacturer',
-  verifiedSupplier: true,
   isFeatured: false,
   isActive: true,
 };
@@ -48,35 +55,55 @@ const getRefundableAmount = (order) => {
 };
 
 export default function AdminDashboard() {
+  const { refreshSettings } = useStoreSettings();
   const [tab, setTab] = useState('orders');
   const [kpis, setKpis] = useState(null);
   const [orders, setOrders] = useState([]);
   const [products, setProducts] = useState([]);
   const [users, setUsers] = useState([]);
   const [settings, setSettings] = useState(null);
+  const [legalPages, setLegalPages] = useState([]);
+  const [activeLegalSlug, setActiveLegalSlug] = useState('terms');
+  const [legalPreview, setLegalPreview] = useState(false);
 
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busyBuyers, setBusyBuyers] = useState(() => new Set());
+  const [savingLegal, setSavingLegal] = useState(false);
 
-  // Product Editor Modal
-  const [editingProduct, setEditingProduct] = useState(null); // null | product form object
+  const [editingProduct, setEditingProduct] = useState(null);
   const [isNewProduct, setIsNewProduct] = useState(false);
 
   const loadAll = async () => {
     try {
-      const [d, o, p, u, s] = await Promise.all([
+      const [d, o, p, u, s, l] = await Promise.all([
         api.get('/admin/dashboard'),
         api.get('/admin/orders'),
         api.get('/admin/products'),
         api.get('/admin/users'),
         api.get('/admin/settings'),
+        api.get('/admin/legal'),
       ]);
       setKpis(d.data.kpis);
       setOrders(o.data.orders || []);
       setProducts(p.data.products || []);
       setUsers(u.data.users || []);
-      setSettings(s.data.settings);
+      const fetchedSettings = s.data.settings || {};
+      setSettings({
+        ...fetchedSettings,
+        gstin: fetchedSettings.gstin || '',
+        founderName: fetchedSettings.founderName || 'Vivek Bhardwaj',
+        infoEmail: fetchedSettings.infoEmail || 'info@bulksetu.in',
+        storefrontCopy: {
+          announcementText: '',
+          heroBadge: '',
+          heroTitle: '',
+          heroSubtitle: '',
+          footerAbout: '',
+          ...(fetchedSettings.storefrontCopy || {}),
+        },
+      });
+      setLegalPages(l.data.pages || []);
     } catch (e) {
       setErr(e.response?.data?.error || 'Failed to load admin data.');
     }
@@ -176,7 +203,15 @@ export default function AdminDashboard() {
     e.preventDefault();
     setErr('');
     const payload = {
-      ...editingProduct,
+      sku: editingProduct.sku,
+      name: editingProduct.name,
+      category: editingProduct.category,
+      description: editingProduct.description,
+      unit: editingProduct.unit,
+      packSize: editingProduct.packSize,
+      hsnCode: editingProduct.hsnCode,
+      isFeatured: Boolean(editingProduct.isFeatured),
+      isActive: Boolean(editingProduct.isActive),
       moq: Number(editingProduct.moq),
       basePrice: Number(editingProduct.basePrice),
       gstRate: Number(editingProduct.gstRate),
@@ -204,7 +239,8 @@ export default function AdminDashboard() {
   };
 
   const deleteProduct = async (prod) => {
-    if (!window.confirm(`Archive "${prod.name}" from the storefront? Historical orders and reviews will remain available.`)) return;
+    if (!window.confirm(`Archive "${prod.name}" from the storefront? Historical orders and reviews will remain available.`))
+      return;
     try {
       await api.delete(`/admin/products/${prod._id}`);
       flash(`Archived ${prod.name} from the storefront.`);
@@ -214,20 +250,65 @@ export default function AdminDashboard() {
     }
   };
 
-  const saveSettings = async (e) => {
+  const saveSettings = async (e, successMessage = 'Store & GST settings updated.') => {
     e.preventDefault();
+    setErr('');
     try {
       await api.put('/admin/settings', {
-        ...settings,
+        businessName: settings.businessName,
+        founderName: settings.founderName,
+        gstin: (settings.gstin || '').trim().toUpperCase(),
+        address: settings.address,
+        state: settings.state,
+        supportEmail: settings.supportEmail,
+        infoEmail: settings.infoEmail,
+        supportPhone: settings.supportPhone,
+        invoicePrefix: settings.invoicePrefix,
         advancePercent: Number(settings.advancePercent),
         freeDeliveryThreshold: Number(settings.freeDeliveryThreshold),
         standardDeliveryFee: Number(settings.standardDeliveryFee),
         expressDeliveryFee: Number(settings.expressDeliveryFee),
+        storefrontCopy: settings.storefrontCopy,
       });
-      flash('Store & GST settings updated.');
+      await refreshSettings();
+      flash(successMessage);
       loadAll();
     } catch (e2) {
-      setErr(e2.response?.data?.error || 'Could not update settings.');
+      const details = e2.response?.data?.details;
+      setErr(
+        details ? details.map((d) => `${d.field}: ${d.message}`).join(' | ') : e2.response?.data?.error || 'Could not update settings.'
+      );
+    }
+  };
+
+  const activeLegalPage = legalPages.find((p) => p.slug === activeLegalSlug) || legalPages[0];
+
+  const updateActiveLegalField = (field, value) => {
+    setLegalPages((prev) =>
+      prev.map((p) => (p.slug === activeLegalSlug ? { ...p, [field]: value } : p))
+    );
+  };
+
+  const saveLegalPage = async (e) => {
+    e.preventDefault();
+    if (!activeLegalPage) return;
+    setErr('');
+    setSavingLegal(true);
+    try {
+      await api.put(`/admin/legal/${activeLegalPage.slug}`, {
+        title: activeLegalPage.title,
+        content: activeLegalPage.content,
+        lastUpdated: activeLegalPage.lastUpdated || new Date().toISOString().slice(0, 10),
+      });
+      flash(`Saved "${activeLegalPage.title}" to PostgreSQL.`);
+      loadAll();
+    } catch (e2) {
+      const details = e2.response?.data?.details;
+      setErr(
+        details ? details.map((d) => `${d.field}: ${d.message}`).join(' | ') : e2.response?.data?.error || 'Could not save legal document.'
+      );
+    } finally {
+      setSavingLegal(false);
     }
   };
 
@@ -254,8 +335,8 @@ export default function AdminDashboard() {
     <div className="container mt-3">
       <div className="between mb-2">
         <div>
-          <span className="chip chip-org">ADMIN CONTROL PANEL</span>
-          <h1 className="dk" style={{ fontSize: 24, fontWeight: 900, marginTop: 4 }}>
+          <span className="chip chip-org">ADMIN CONTROL PANEL · BULKSETU PRIVATE LIMITED</span>
+          <h1 style={{ fontSize: 26, fontWeight: 800, color: 'var(--navy)', marginTop: 6 }}>
             BulkSetu Admin Dashboard
           </h1>
         </div>
@@ -269,38 +350,42 @@ export default function AdminDashboard() {
 
       {/* KPI Cards */}
       {kpis && (
-        <div className="grid-4 mb-2">
-          <div className="panel">
-            <div className="mut" style={{ fontSize: 11.5 }}>PAID ORDER GMV</div>
-            <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--navy)' }}>
+        <div className="grid-4 mb-3">
+          <div className="panel" style={{ borderTop: '3px solid var(--navy)' }}>
+            <div className="mut" style={{ fontSize: 11, fontWeight: 700 }}>PAID ORDER GMV</div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--navy)', marginTop: 4 }}>
               ₹{kpis.totalGmv.toLocaleString('en-IN')}
             </div>
-            <div className="mut" style={{ fontSize: 11 }}>{kpis.paidGmvOrders} paid orders · {kpis.totalOrders} total orders</div>
+            <div className="mut" style={{ fontSize: 11.5, marginTop: 2 }}>
+              {kpis.paidGmvOrders} paid orders · {kpis.totalOrders} total orders
+            </div>
           </div>
-          <div className="panel">
-            <div className="mut" style={{ fontSize: 11.5 }}>COLLECTED (RAZORPAY)</div>
-            <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--ok)' }}>
+          <div className="panel" style={{ borderTop: '3px solid var(--ok)' }}>
+            <div className="mut" style={{ fontSize: 11, fontWeight: 700 }}>COLLECTED (RAZORPAY)</div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--ok)', marginTop: 4 }}>
               ₹{kpis.totalCollected.toLocaleString('en-IN')}
             </div>
-            <div className="mut" style={{ fontSize: 11 }}>
+            <div className="mut" style={{ fontSize: 11.5, marginTop: 2 }}>
               Pending balance: ₹{kpis.pendingBalanceReceivable.toLocaleString('en-IN')}
             </div>
           </div>
-          <div className="panel">
-            <div className="mut" style={{ fontSize: 11.5 }}>PENDING ADMIN APPROVALS</div>
-            <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--org-d)' }}>
+          <div className="panel" style={{ borderTop: '3px solid var(--org)' }}>
+            <div className="mut" style={{ fontSize: 11, fontWeight: 700 }}>PENDING ADMIN APPROVALS</div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--org-d)', marginTop: 4 }}>
               {kpis.pendingApprovals}
             </div>
-            <div className="mut" style={{ fontSize: 11 }}>
+            <div className="mut" style={{ fontSize: 11.5, marginTop: 2 }}>
               Cancel/Return open: {kpis.openRequests}
             </div>
           </div>
-          <div className="panel">
-            <div className="mut" style={{ fontSize: 11.5 }}>CATALOG &amp; BUYERS</div>
-            <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--dark)' }}>
+          <div className="panel" style={{ borderTop: '3px solid var(--navy-royal)' }}>
+            <div className="mut" style={{ fontSize: 11, fontWeight: 700 }}>CATALOG &amp; BUYERS</div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--dark)', marginTop: 4 }}>
               {kpis.productCount} SKUs
             </div>
-            <div className="mut" style={{ fontSize: 11 }}>{kpis.activeBuyers} registered B2B buyers</div>
+            <div className="mut" style={{ fontSize: 11.5, marginTop: 2 }}>
+              {kpis.activeBuyers} active B2B buyers
+            </div>
           </div>
         </div>
       )}
@@ -310,7 +395,8 @@ export default function AdminDashboard() {
         {[
           ['orders', `Orders & Balance Unlock (${orders.length})`],
           ['products', `Products & Price Slabs (${products.length})`],
-          ['settings', 'GST & Store Settings'],
+          ['settings', 'Store & GST Settings'],
+          ['content', 'Legal & Store Content Editor'],
           ['users', `Buyers (${users.length})`],
         ].map(([k, label]) => (
           <button
@@ -349,7 +435,7 @@ export default function AdminDashboard() {
                 orders.map((o) => (
                   <tr key={o._id}>
                     <td>
-                      <b className="dk">{o.orderNumber}</b>
+                      <b style={{ color: 'var(--navy)' }}>{o.orderNumber}</b>
                       <div className="mut" style={{ fontSize: 11.5 }}>
                         {o.buyer?.businessName} ({o.buyer?.email})
                         <br />
@@ -463,16 +549,13 @@ export default function AdminDashboard() {
                             </button>
                           </>
                         )}
-                        {['CANCELLED', 'RETURNED', 'INVENTORY_REVIEW'].includes(o.status) && getRefundableAmount(o) >= 1 &&
+                        {['CANCELLED', 'RETURNED', 'INVENTORY_REVIEW'].includes(o.status) &&
+                          getRefundableAmount(o) >= 1 &&
                           !['PROCESSED', 'PROCESSING', 'PENDING', 'UNKNOWN', 'SUBMITTING'].includes(o.refund?.status) && (
-                          <button
-                            type="button"
-                            className="btn btn-org btn-sm"
-                            onClick={() => processRefund(o)}
-                          >
-                            Process Refund
-                          </button>
-                        )}
+                            <button type="button" className="btn btn-org btn-sm" onClick={() => processRefund(o)}>
+                              Process Refund
+                            </button>
+                          )}
                         <Link to={`/invoice/${o._id}`} className="btn btn-sm">
                           Invoice
                         </Link>
@@ -490,7 +573,9 @@ export default function AdminDashboard() {
       {tab === 'products' && (
         <div>
           <div className="between mb-2">
-            <span className="mut">Edit any product name, wholesale rate, bulk slabs, MOQ, HSN, GST %, or stock.</span>
+            <span className="mut">
+              Edit any product name, wholesale rate, bulk slabs, MOQ, HSN, GST %, or stock (Direct 1P BulkSetu Catalog).
+            </span>
             <button type="button" className="btn btn-org btn-sm" onClick={openNewProduct}>
               + Add New Product
             </button>
@@ -511,7 +596,8 @@ export default function AdminDashboard() {
                 {products.map((p) => (
                   <tr key={p._id}>
                     <td>
-                      <b className="dk">{p.name}</b> {!p.isActive && <span className="chip chip-err">Hidden</span>}
+                      <b style={{ color: 'var(--navy)' }}>{p.name}</b>{' '}
+                      {!p.isActive && <span className="chip chip-err">Hidden</span>}
                       <div className="mut" style={{ fontSize: 11 }}>
                         {p.sku} · {p.packSize}
                       </div>
@@ -557,63 +643,101 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* GST & STORE SETTINGS TAB */}
+      {/* STORE & GST SETTINGS TAB */}
       {tab === 'settings' && settings && (
-        <form onSubmit={saveSettings} className="panel" style={{ maxWidth: 740 }}>
-          <h3 className="dk mb-2" style={{ fontSize: 16, fontWeight: 900 }}>
-            Seller GSTIN, State &amp; Payment Split Configuration
-          </h3>
+        <form onSubmit={(e) => saveSettings(e, 'Store & GST settings updated.')} className="panel" style={{ maxWidth: 820 }}>
+          <div className="between mb-2">
+            <h3 style={{ fontSize: 17, fontWeight: 800, color: 'var(--navy)' }}>
+              BulkSetu Company Profile, GSTIN &amp; Payment Split
+            </h3>
+            {!settings.gstin && (
+              <span className="chip chip-org">GSTIN: Pending / Editable in Admin</span>
+            )}
+          </div>
+
           <div className="grid-2" style={{ gap: 12 }}>
             <div>
-              <label className="label">Seller Legal Business Name</label>
+              <label className="label">Legal Business Name</label>
               <input
                 className="input"
+                required
                 value={settings.businessName}
                 onChange={(e) => setSettings({ ...settings, businessName: e.target.value })}
               />
             </div>
             <div>
-              <label className="label">Seller GSTIN</label>
+              <label className="label">Founder / Grievance Officer Name</label>
               <input
                 className="input"
+                required
+                value={settings.founderName}
+                onChange={(e) => setSettings({ ...settings, founderName: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="label">Company GSTIN (leave blank if pending)</label>
+              <input
+                className="input"
+                maxLength={15}
+                placeholder="GSTIN: Pending / Editable in Admin"
                 value={settings.gstin}
                 onChange={(e) => setSettings({ ...settings, gstin: e.target.value.toUpperCase() })}
               />
             </div>
             <div>
-              <label className="label">Seller State (drives CGST/SGST vs IGST)</label>
-              <input
+              <label className="label">Dispatch State (drives CGST/SGST vs IGST)</label>
+              <select
                 className="input"
                 value={settings.state}
                 onChange={(e) => setSettings({ ...settings, state: e.target.value })}
-              />
+              >
+                {INDIAN_STATES.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
-              <label className="label">Invoice Prefix</label>
+              <label className="label">Customer &amp; Order Support Email</label>
               <input
+                type="email"
                 className="input"
-                value={settings.invoicePrefix}
-                onChange={(e) => setSettings({ ...settings, invoicePrefix: e.target.value })}
-              />
-            </div>
-            <div>
-              <label className="label">Support Email</label>
-              <input
-                className="input"
+                required
                 value={settings.supportEmail}
                 onChange={(e) => setSettings({ ...settings, supportEmail: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="label">General / Legal / Grievance Email</label>
+              <input
+                type="email"
+                className="input"
+                required
+                value={settings.infoEmail}
+                onChange={(e) => setSettings({ ...settings, infoEmail: e.target.value })}
               />
             </div>
             <div>
               <label className="label">Support Phone</label>
               <input
                 className="input"
+                required
                 value={settings.supportPhone}
                 onChange={(e) => setSettings({ ...settings, supportPhone: e.target.value })}
               />
             </div>
             <div>
-              <label className="label">Upfront Advance % (Default 30)</label>
+              <label className="label">Invoice Prefix</label>
+              <input
+                className="input"
+                required
+                value={settings.invoicePrefix}
+                onChange={(e) => setSettings({ ...settings, invoicePrefix: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="label">Upfront Advance % (5–100)</label>
               <input
                 type="number"
                 className="input"
@@ -651,18 +775,222 @@ export default function AdminDashboard() {
               />
             </div>
           </div>
+
           <div className="mt-2">
-            <label className="label">Seller Registered Address</label>
+            <label className="label">Registered &amp; Dispatch Address</label>
             <input
               className="input"
+              required
               value={settings.address}
               onChange={(e) => setSettings({ ...settings, address: e.target.value })}
             />
           </div>
+
           <button type="submit" className="btn btn-navy mt-2">
             Save Store &amp; GST Settings
           </button>
         </form>
+      )}
+
+      {/* LEGAL & STORE CONTENT EDITOR TAB */}
+      {tab === 'content' && (
+        <div className="grid-2" style={{ alignItems: 'start' }}>
+          {/* Legal Documents Editor (PostgreSQL) */}
+          <div className="panel">
+            <div className="between mb-2">
+              <div>
+                <h3 style={{ fontSize: 17, fontWeight: 800, color: 'var(--navy)' }}>
+                  Legal Pages Editor (PostgreSQL)
+                </h3>
+                <p className="mut" style={{ fontSize: 12 }}>
+                  Edit Terms, DPDP Act 2023 Privacy Policy, and Refund Policy live. Markdown supported safely.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex mb-2" style={{ flexWrap: 'wrap' }}>
+              {legalPages.map((lp) => (
+                <button
+                  key={lp.slug}
+                  type="button"
+                  className={`btn btn-sm ${activeLegalSlug === lp.slug ? 'btn-navy' : ''}`}
+                  onClick={() => setActiveLegalSlug(lp.slug)}
+                >
+                  {lp.title}
+                </button>
+              ))}
+            </div>
+
+            {activeLegalPage && (
+              <form onSubmit={saveLegalPage} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div className="grid-2" style={{ gap: 10 }}>
+                  <div>
+                    <label className="label">Document Title</label>
+                    <input
+                      className="input"
+                      required
+                      value={activeLegalPage.title}
+                      onChange={(e) => updateActiveLegalField('title', e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="label">Last Updated Date</label>
+                    <input
+                      className="input"
+                      required
+                      value={activeLegalPage.lastUpdated}
+                      onChange={(e) => updateActiveLegalField('lastUpdated', e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="between">
+                  <label className="label" style={{ marginBottom: 0 }}>
+                    Document Content (Markdown)
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setLegalPreview((p) => !p)}
+                  >
+                    {legalPreview ? 'Edit Markdown' : 'Preview Rendered'}
+                  </button>
+                </div>
+
+                {legalPreview ? (
+                  <div
+                    style={{
+                      border: '1px solid var(--line)',
+                      borderRadius: 10,
+                      padding: 16,
+                      maxHeight: 420,
+                      overflowY: 'auto',
+                      background: '#F8FAFC',
+                    }}
+                  >
+                    <MarkdownRenderer content={activeLegalPage.content} />
+                  </div>
+                ) : (
+                  <textarea
+                    className="input"
+                    rows={15}
+                    required
+                    style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12.5, lineHeight: 1.55 }}
+                    value={activeLegalPage.content}
+                    onChange={(e) => updateActiveLegalField('content', e.target.value)}
+                  />
+                )}
+
+                <div className="between">
+                  <Link
+                    to={`/${activeLegalPage.slug}`}
+                    target="_blank"
+                    style={{ color: 'var(--navy-royal)', fontWeight: 700, fontSize: 12.5, textDecoration: 'underline' }}
+                  >
+                    Open /{activeLegalPage.slug} in new tab ↗
+                  </Link>
+                  <button type="submit" className="btn btn-org" disabled={savingLegal}>
+                    {savingLegal ? 'Saving...' : `Save ${activeLegalPage.title}`}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+
+          {/* Live Storefront Copy Editor */}
+          {settings && (
+            <form
+              onSubmit={(e) => saveSettings(e, 'Storefront copy published live!')}
+              className="panel"
+              style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+            >
+              <div>
+                <h3 style={{ fontSize: 17, fontWeight: 800, color: 'var(--navy)' }}>
+                  Storefront Copy &amp; Banner Editor
+                </h3>
+                <p className="mut" style={{ fontSize: 12 }}>
+                  Update homepage hero text, announcement bar, and footer copy live without redeploying.
+                </p>
+              </div>
+
+              <div>
+                <label className="label">Top Announcement Bar Text</label>
+                <input
+                  className="input"
+                  value={settings.storefrontCopy?.announcementText || ''}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      storefrontCopy: { ...settings.storefrontCopy, announcementText: e.target.value },
+                    })
+                  }
+                />
+              </div>
+
+              <div>
+                <label className="label">Hero Badge</label>
+                <input
+                  className="input"
+                  value={settings.storefrontCopy?.heroBadge || ''}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      storefrontCopy: { ...settings.storefrontCopy, heroBadge: e.target.value },
+                    })
+                  }
+                />
+              </div>
+
+              <div>
+                <label className="label">Hero Headline</label>
+                <input
+                  className="input"
+                  value={settings.storefrontCopy?.heroTitle || ''}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      storefrontCopy: { ...settings.storefrontCopy, heroTitle: e.target.value },
+                    })
+                  }
+                />
+              </div>
+
+              <div>
+                <label className="label">Hero Subtitle</label>
+                <textarea
+                  className="input"
+                  rows={3}
+                  value={settings.storefrontCopy?.heroSubtitle || ''}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      storefrontCopy: { ...settings.storefrontCopy, heroSubtitle: e.target.value },
+                    })
+                  }
+                />
+              </div>
+
+              <div>
+                <label className="label">Footer About Text</label>
+                <textarea
+                  className="input"
+                  rows={3}
+                  value={settings.storefrontCopy?.footerAbout || ''}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      storefrontCopy: { ...settings.storefrontCopy, footerAbout: e.target.value },
+                    })
+                  }
+                />
+              </div>
+
+              <button type="submit" className="btn btn-navy">
+                Publish Storefront Copy
+              </button>
+            </form>
+          )}
+        </div>
       )}
 
       {/* BUYERS TAB */}
@@ -683,7 +1011,7 @@ export default function AdminDashboard() {
               {users.map((u) => (
                 <tr key={u._id}>
                   <td>
-                    <b className="dk">{u.businessName}</b>
+                    <b style={{ color: 'var(--navy)' }}>{u.businessName}</b>
                   </td>
                   <td>
                     {u.ownerName}
@@ -699,7 +1027,12 @@ export default function AdminDashboard() {
                     </span>
                   </td>
                   <td>
-                    <button type="button" className="btn btn-sm" disabled={busyBuyers.has(u._id)} onClick={() => toggleBuyer(u._id, u.isActive)}>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={busyBuyers.has(u._id)}
+                      onClick={() => toggleBuyer(u._id, u.isActive)}
+                    >
                       {busyBuyers.has(u._id) ? 'Saving…' : u.isActive ? 'Suspend' : 'Activate'}
                     </button>
                   </td>
@@ -710,12 +1043,14 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* PRODUCT & SLAB EDITOR MODAL */}
+      {/* PRODUCT & SLAB EDITOR MODAL (Strictly 1P BulkSetu) */}
       {editingProduct && (
         <div className="modal-backdrop">
           <div className="modal-box" style={{ maxWidth: 680, maxHeight: '90vh', overflowY: 'auto', padding: 22 }}>
             <div className="between mb-2">
-              <h3 className="dk">{isNewProduct ? 'Add Wholesale Product' : `Edit ${editingProduct.name}`}</h3>
+              <h3 style={{ color: 'var(--navy)', fontWeight: 800 }}>
+                {isNewProduct ? 'Add Wholesale Product' : `Edit ${editingProduct.name}`}
+              </h3>
               <button type="button" className="btn btn-sm" onClick={() => setEditingProduct(null)}>
                 ✕
               </button>
@@ -825,24 +1160,6 @@ export default function AdminDashboard() {
                     onChange={(e) => setEditingProduct({ ...editingProduct, gstRate: e.target.value })}
                   />
                 </div>
-                <div>
-                  <label className="label">Supplier Name</label>
-                  <input
-                    className="input"
-                    required
-                    value={editingProduct.supplierName}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, supplierName: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="label">Supplier Location</label>
-                  <input
-                    className="input"
-                    required
-                    value={editingProduct.supplierLocation}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, supplierLocation: e.target.value })}
-                  />
-                </div>
               </div>
 
               <div>
@@ -855,19 +1172,19 @@ export default function AdminDashboard() {
                 />
               </div>
 
-              {/* Editable Quantity Price Slabs */}
-              <div style={{ border: '1px dashed var(--line-d)', padding: 12, borderRadius: 6 }}>
+              <div style={{ border: '1px dashed var(--line-d)', padding: 12, borderRadius: 10 }}>
                 <div className="between mb-2">
-                  <b className="dk" style={{ fontSize: 13 }}>
-                    Bulk Quantity Price Slabs
-                  </b>
+                  <b style={{ fontSize: 13, color: 'var(--navy)' }}>Bulk Quantity Price Slabs</b>
                   <button
                     type="button"
                     className="btn btn-sm"
                     onClick={() =>
                       setEditingProduct({
                         ...editingProduct,
-                        priceSlabs: [...editingProduct.priceSlabs, { minQty: 1000, maxQty: null, price: editingProduct.basePrice }],
+                        priceSlabs: [
+                          ...editingProduct.priceSlabs,
+                          { minQty: 1000, maxQty: null, price: editingProduct.basePrice },
+                        ],
                       })
                     }
                   >

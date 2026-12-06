@@ -6,29 +6,44 @@ const StoreSettings = require('../models/StoreSettings');
 const router = express.Router();
 
 const withAvailableStock = (product) => {
-  const { reservedQty = 0, ...publicProduct } = product;
+  const {
+    reservedQty = 0,
+    supplierName: _sn,
+    supplierLocation: _sl,
+    supplierState: _ss,
+    supplierType: _st,
+    verifiedSupplier: _vs,
+    ...publicProduct
+  } = product;
   return {
     ...publicProduct,
+    fulfilledBy: 'BulkSetu Private Limited',
+    dispatchOrigin: 'Kasna, Greater Noida, Uttar Pradesh',
     stockQty: Math.max(0, Number(product.stockQty || 0) - Number(reservedQty || 0)),
   };
 };
 
 /**
- * GET /api/products/settings
- * Public storefront settings (seller state for GST preview, delivery thresholds, advance %)
+ * GET /api/products/settings/public
+ * Public storefront settings (seller state for GST preview, delivery thresholds, advance %, storefront copy)
  */
 router.get('/settings/public', async (_req, res, next) => {
   try {
     const s = await StoreSettings.getSettings();
     res.json({
       businessName: s.businessName,
+      founderName: s.founderName || 'Vivek Bhardwaj',
+      address: s.address,
       state: s.state,
+      gstin: s.gstin || '',
       supportEmail: s.supportEmail,
+      infoEmail: s.infoEmail || 'info@bulksetu.in',
       supportPhone: s.supportPhone,
       advancePercent: s.advancePercent,
       freeDeliveryThreshold: s.freeDeliveryThreshold,
       standardDeliveryFee: s.standardDeliveryFee,
       expressDeliveryFee: s.expressDeliveryFee,
+      storefrontCopy: s.storefrontCopy || {},
     });
   } catch (err) {
     next(err);
@@ -37,7 +52,7 @@ router.get('/settings/public', async (_req, res, next) => {
 
 /**
  * GET /api/products/categories
- * Category counts matching wireframe Screen 03
+ * Category counts
  */
 router.get('/categories', async (_req, res, next) => {
   try {
@@ -60,7 +75,7 @@ router.get('/categories', async (_req, res, next) => {
 
 /**
  * GET /api/products
- * Full listing with filters: category, search, minPrice, maxPrice, maxMoq, supplierState, supplierType, verifiedOnly, featured, sort
+ * Full listing with filters: category, search, minPrice, maxPrice, maxMoq, featured, sort
  */
 router.get('/', async (req, res, next) => {
   try {
@@ -70,9 +85,6 @@ router.get('/', async (req, res, next) => {
       minPrice,
       maxPrice,
       maxMoq,
-      supplierState,
-      supplierType,
-      verifiedOnly,
       featured,
       sort = 'price_asc',
       page = 1,
@@ -81,9 +93,6 @@ router.get('/', async (req, res, next) => {
 
     const filter = { isActive: true };
     if (category) filter.category = { $in: String(category).split(',') };
-    if (supplierState) filter.supplierState = { $in: String(supplierState).split(',') };
-    if (supplierType) filter.supplierType = { $in: String(supplierType).split(',') };
-    if (verifiedOnly === 'true') filter.verifiedSupplier = true;
     if (featured === 'true') filter.isFeatured = true;
     if (minPrice || maxPrice) {
       filter.basePrice = {};
@@ -92,11 +101,11 @@ router.get('/', async (req, res, next) => {
     }
     if (maxMoq) filter.moq = { $lte: Number(maxMoq) };
     if (search) {
-      const escaped = String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const escaped = String(search).slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       filter.$or = [
         { name: { $regex: escaped, $options: 'i' } },
         { category: { $regex: escaped, $options: 'i' } },
-        { supplierName: { $regex: escaped, $options: 'i' } },
+        { description: { $regex: escaped, $options: 'i' } },
         { sku: { $regex: escaped, $options: 'i' } },
       ];
     }

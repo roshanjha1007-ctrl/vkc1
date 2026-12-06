@@ -47,6 +47,9 @@ const createOrderSchema = z.object({
   deliverySpeed: z.enum(['standard', 'express']).optional().default('standard'),
   poNumber: z.string().max(60).optional().default(''),
   deliveryInstructions: z.string().max(400).optional().default(''),
+  acceptedTerms: z.literal(true, {
+    errorMap: () => ({ message: 'Please accept the Terms & Conditions, Privacy Policy, and Refund Policy before placing your order.' }),
+  }),
 });
 
 const previewSchema = z.object({
@@ -58,7 +61,7 @@ const previewSchema = z.object({
       })
     )
     .min(1),
-  buyerState: z.enum(INDIAN_STATES_AND_UTS).optional().default('Maharashtra'),
+  buyerState: z.enum(INDIAN_STATES_AND_UTS).optional().default('Uttar Pradesh'),
   deliverySpeed: z.enum(['standard', 'express']).optional().default('standard'),
 });
 
@@ -211,12 +214,15 @@ router.post('/', protect, paymentLimiter, validate(createOrderSchema), async (re
       shippingAddress: req.body.shippingAddress,
       sellerSnapshot: {
         businessName: settings.businessName,
-        gstin: settings.gstin,
+        founderName: settings.founderName || 'Vivek Bhardwaj',
+        gstin: settings.gstin || '',
         address: settings.address,
         state: settings.state,
         email: settings.supportEmail,
+        infoEmail: settings.infoEmail || 'info@bulksetu.in',
         phone: settings.supportPhone,
       },
+      consentAcceptedAt: new Date().toISOString(),
       deliverySpeed: req.body.deliverySpeed,
       poNumber: req.body.poNumber,
       deliveryInstructions: req.body.deliveryInstructions,
@@ -426,7 +432,7 @@ router.post('/webhook/razorpay', async (req, res, next) => {
     }
 
     const id = await WebhookEvent.enqueue(req.body, rawBody);
-    WebhookEvent.processPending(10).catch((err) => console.error('[Webhook immediate processing] Failed:', err.message));
+    WebhookEvent.processPending(10).catch(() => console.error('[Webhook immediate processing] Failed.'));
     return res.status(202).json({ status: 'PENDING', eventId: id });
   } catch (err) {
     next(err);

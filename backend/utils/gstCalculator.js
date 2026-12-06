@@ -37,7 +37,7 @@ function resolveSlabPrice(product, quantity) {
  * @param {Object} settings - StoreSettings document
  */
 function calculateOrderTotals(lineInputs, buyerState, deliverySpeed, settings) {
-  const sellerState = (settings.state || 'Maharashtra').trim().toLowerCase();
+  const sellerState = (settings.state || 'Uttar Pradesh').trim().toLowerCase();
   const normalizedBuyerState = (buyerState || '').trim().toLowerCase();
   const isIntraState = normalizedBuyerState === sellerState;
   const gstType = isIntraState ? 'INTRA_STATE' : 'INTER_STATE';

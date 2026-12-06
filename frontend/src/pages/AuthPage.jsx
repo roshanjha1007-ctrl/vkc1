@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 const BUYER_TYPES = ['Retailer / Kirana', 'Wholesaler', 'Distributor', 'HoReCa', 'Institution'];
@@ -7,7 +7,10 @@ const BUYER_TYPES = ['Retailer / Kirana', 'Wholesaler', 'Distributor', 'HoReCa',
 export default function AuthPage() {
   const { login, register } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab') === 'register' ? 'register' : 'login';
 
+  const [mobileTab, setMobileTab] = useState(initialTab);
   const [loginForm, setLoginForm] = useState({ email: '', password: '' });
   const [regForm, setRegForm] = useState({
     businessName: '',
@@ -17,9 +20,15 @@ export default function AuthPage() {
     gstin: '',
     buyerType: 'Retailer / Kirana',
     password: '',
+    acceptedTerms: false,
   });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const t = searchParams.get('tab');
+    if (t === 'register' || t === 'login') setMobileTab(t);
+  }, [searchParams]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -37,6 +46,10 @@ export default function AuthPage() {
 
   const handleRegister = async (e) => {
     e.preventDefault();
+    if (!regForm.acceptedTerms) {
+      setError('You must accept the Terms & Conditions, Privacy Policy, and Refund Policy to register.');
+      return;
+    }
     setError('');
     setBusy(true);
     try {
@@ -52,15 +65,51 @@ export default function AuthPage() {
 
   return (
     <div className="container mt-3">
-      {error && <div className="alert alert-err">{error}</div>}
+      <div className="between mb-2">
+        <div>
+          <h1 style={{ fontSize: 24, fontWeight: 800, color: 'var(--navy)' }}>
+            BulkSetu B2B Buyer Account
+          </h1>
+          <p className="mut" style={{ fontSize: 12.5 }}>
+            Sign in or register your business account to place bulk wholesale orders with GST invoicing.
+          </p>
+        </div>
+        <div className="flex">
+          <button
+            type="button"
+            className={`btn btn-sm ${mobileTab === 'login' ? 'btn-navy' : ''}`}
+            onClick={() => setMobileTab('login')}
+          >
+            Login
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${mobileTab === 'register' ? 'btn-navy' : ''}`}
+            onClick={() => setMobileTab('register')}
+          >
+            Register
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="alert alert-err" role="alert">
+          {error}
+        </div>
+      )}
+
       <div className="grid-2" style={{ alignItems: 'stretch' }}>
         {/* Login Card */}
-        <div className="panel">
+        <div
+          className="panel"
+          style={{
+            borderColor: mobileTab === 'login' ? 'var(--navy)' : 'var(--line)',
+            boxShadow: mobileTab === 'login' ? 'var(--shadow-md)' : 'var(--shadow-sm)',
+          }}
+        >
           <div className="between mb-2">
-            <h2 className="dk" style={{ fontSize: 18, fontWeight: 900 }}>
-              Buyer / Admin Login
-            </h2>
-            <span className="chip">Existing account</span>
+            <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--navy)' }}>Buyer / Admin Login</h2>
+            <span className="chip chip-navy">Existing account</span>
           </div>
           <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div>
@@ -69,7 +118,7 @@ export default function AuthPage() {
                 type="email"
                 className="input"
                 required
-                placeholder="orders@guptatraders.in"
+                placeholder="orders@yourbusiness.in"
                 value={loginForm.email}
                 onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
               />
@@ -85,27 +134,25 @@ export default function AuthPage() {
                 onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
               />
             </div>
-            <button type="submit" className="btn btn-navy btn-block" disabled={busy}>
-              {busy ? 'Signing in...' : 'Login'}
+            <button type="submit" className="btn btn-navy btn-block btn-lg" disabled={busy}>
+              {busy ? 'Signing in...' : 'Login to BulkSetu'}
             </button>
           </form>
-
-          <div className="alert alert-info mt-3" style={{ fontSize: 12 }}>
-            <b>Seeded Demo Credentials (after running npm run seed):</b>
-            <br />
-            Admin: <code>admin@bulksetu.in</code> / <code>Admin@BulkSetu2026!</code>
-            <br />
-            Buyer: <code>orders@guptatraders.in</code> / <code>Buyer@BulkSetu2026!</code>
-          </div>
         </div>
 
         {/* Register Card */}
-        <div className="panel">
+        <div
+          className="panel"
+          style={{
+            borderColor: mobileTab === 'register' ? 'var(--org)' : 'var(--line)',
+            boxShadow: mobileTab === 'register' ? 'var(--shadow-md)' : 'var(--shadow-sm)',
+          }}
+        >
           <div className="between mb-2">
-            <h2 className="dk" style={{ fontSize: 18, fontWeight: 900 }}>
+            <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--navy)' }}>
               New to BulkSetu? Register as Buyer
             </h2>
-            <span className="chip chip-navy">Free · 2 min</span>
+            <span className="chip chip-org">Free · 2 min</span>
           </div>
           <form onSubmit={handleRegister} style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
             <div className="grid-2" style={{ gap: 10 }}>
@@ -114,7 +161,7 @@ export default function AuthPage() {
                 <input
                   className="input"
                   required
-                  placeholder="Gupta Traders & Co."
+                  placeholder="Your Enterprise / Mart"
                   value={regForm.businessName}
                   onChange={(e) => setRegForm({ ...regForm, businessName: e.target.value })}
                 />
@@ -124,7 +171,7 @@ export default function AuthPage() {
                 <input
                   className="input"
                   required
-                  placeholder="Ramesh Gupta"
+                  placeholder="Full Name"
                   value={regForm.ownerName}
                   onChange={(e) => setRegForm({ ...regForm, ownerName: e.target.value })}
                 />
@@ -148,7 +195,7 @@ export default function AuthPage() {
                 <input
                   className="input"
                   required
-                  placeholder="+91 98111 22334"
+                  placeholder="+91 98XXXXXXXX"
                   value={regForm.phone}
                   onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
                 />
@@ -160,7 +207,7 @@ export default function AuthPage() {
               <input
                 className="input"
                 maxLength={15}
-                placeholder="27AAACG4321K1Z8"
+                placeholder="09AABCU9603R1ZM"
                 value={regForm.gstin}
                 onChange={(e) => setRegForm({ ...regForm, gstin: e.target.value.toUpperCase() })}
               />
@@ -195,8 +242,23 @@ export default function AuthPage() {
               />
             </div>
 
-            <button type="submit" className="btn btn-org btn-block" disabled={busy}>
-              Create Buyer Account → Start Buying
+            <label className="consent-box">
+              <input
+                type="checkbox"
+                required
+                checked={regForm.acceptedTerms}
+                onChange={(e) => setRegForm({ ...regForm, acceptedTerms: e.target.checked })}
+              />
+              <span>
+                I agree to BulkSetu Private Limited&apos;s{' '}
+                <Link to="/terms" target="_blank">Terms &amp; Conditions</Link>,{' '}
+                <Link to="/privacy-policy" target="_blank">Privacy Policy (DPDP Act 2023)</Link>, and{' '}
+                <Link to="/refund-policy" target="_blank">Refund &amp; Cancellation Policy</Link>, and consent to the processing of my business &amp; contact data.
+              </span>
+            </label>
+
+            <button type="submit" className="btn btn-org btn-block btn-lg" disabled={busy}>
+              {busy ? 'Creating Account...' : 'Create Buyer Account → Start Buying'}
             </button>
           </form>
         </div>

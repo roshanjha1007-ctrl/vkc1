@@ -88,7 +88,8 @@ function defaults(name, data) {
     Object.assign(base, {
       description: '', unit: 'kg', moq: 100,
       priceSlabs: [], gstRate: 5, stockQty: 5000, reservedQty: 0,
-      supplierType: 'Manufacturer', verifiedSupplier: true, images: [],
+      fulfilledBy: 'BulkSetu Private Limited', dispatchOrigin: 'Kasna, Greater Noida, Uttar Pradesh',
+      images: [],
       specs: { grade: 'Commercial Wholesale Grade', shelfLife: '12 months', origin: 'India', packaging: 'Food-grade bulk pack' },
       certifications: ['FSSAI Certified', 'GST Invoice Available'], ratingAvg: 0,
       ratingCount: 0, soldCount: 0, isFeatured: false, isActive: true,
@@ -97,11 +98,38 @@ function defaults(name, data) {
   if (name === 'Review') base.verifiedPurchase = false;
   if (name === 'StoreSettings') {
     Object.assign(base, {
-      singletonKey: 'GLOBAL_SETTINGS', businessName: 'BulkSetu Technologies Pvt. Ltd.',
-      gstin: '27AAACB1234F1Z5', address: 'Plot 42, APMC Wholesale Market, Vashi, Navi Mumbai - 400703',
-      state: 'Maharashtra', supportEmail: 'support@bulksetu.in', supportPhone: '+91 98000 00000',
-      advancePercent: 30, paymentSplitVersion: 3, freeDeliveryThreshold: 50000, standardDeliveryFee: 1200,
-      expressDeliveryFee: 2400, invoicePrefix: 'BS/26/',
+      singletonKey: 'GLOBAL_SETTINGS',
+      businessName: 'BulkSetu Private Limited',
+      founderName: 'Vivek Bhardwaj',
+      gstin: '',
+      address: 'Kasna, Greater Noida, Uttar Pradesh - 201310, India',
+      state: 'Uttar Pradesh',
+      supportEmail: 'support@bulksetu.in',
+      infoEmail: 'info@bulksetu.in',
+      supportPhone: '+91 8527552956',
+      advancePercent: 30,
+      paymentSplitVersion: 3,
+      companyProfileVersion: 1,
+      freeDeliveryThreshold: 50000,
+      standardDeliveryFee: 1200,
+      expressDeliveryFee: 2400,
+      invoicePrefix: 'BS/26/',
+      storefrontCopy: {
+        announcementText: 'Direct 1P B2B Wholesale by BulkSetu Private Limited · Free freight on orders above ₹50,000',
+        heroBadge: 'DIRECT B2B WHOLESALE',
+        heroTitle: "India's Most Trusted B2B Wholesale Platform",
+        heroSubtitle: 'Order wholesale staples directly from BulkSetu Private Limited with tiered slab pricing, MOQ assurance, and automated GST invoices.',
+        footerAbout: 'BulkSetu Private Limited supplies direct wholesale staples across India with tiered bulk slab pricing and automated GST billing.',
+      },
+    });
+  }
+  if (name === 'LegalPage') {
+    Object.assign(base, {
+      slug: '',
+      title: '',
+      content: '',
+      lastUpdated: new Date().toISOString().slice(0, 10),
+      updatedBy: 'system',
     });
   }
   if (name === 'Order') {
