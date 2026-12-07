@@ -68,7 +68,7 @@ export default function Home() {
         <div className="panel">
           <div className="between mb-2">
             <h2 style={{ fontSize: 19, fontWeight: 800, color: 'var(--navy)' }}>Shop By Categories</h2>
-            <Link to="/categories" className="flex" style={{ color: 'var(--navy)', fontWeight: 700, fontSize: 12.5, gap: 4 }}>
+            <Link to="/categories" className="btn btn-cats-highlight btn-sm">
               View All Categories <ArrowRight size={14} />
             </Link>
           </div>

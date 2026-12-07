@@ -29,17 +29,20 @@ export default function Footer() {
             <div className="footer-title">Buy On BulkSetu</div>
             <div className="footer-links">
               <Link to="/">Home</Link>
-              <Link to="/categories">All Categories</Link>
+              <Link to="/categories" className="footer-cats-highlight">View All Categories</Link>
               <Link to="/products">Wholesale Catalog</Link>
               <Link to="/cart">Bulk Cart</Link>
               <Link to="/orders">My Orders &amp; Invoices</Link>
-              <Link to="/account">Buyer Login / Register</Link>
+              <Link to="/login">Buyer Login</Link>
+              <Link to="/register">Register Buyer Account</Link>
             </div>
           </div>
 
           <div>
-            <div className="footer-title">Legal &amp; Billing</div>
+            <div className="footer-title">Company &amp; Legal</div>
             <div className="footer-links">
+              <Link to="/about-us">About Us</Link>
+              <Link to="/contact-us">Contact Us</Link>
               <Link to="/terms">Terms &amp; Conditions</Link>
               <Link to="/privacy-policy">Privacy Policy (DPDP 2023)</Link>
               <Link to="/refund-policy">Refund &amp; Cancellation Policy</Link>

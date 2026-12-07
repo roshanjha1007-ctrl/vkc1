@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const { z } = require('zod');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
@@ -336,6 +337,52 @@ router.post('/orders/:id/refund', paymentLimiter, validate(refundRequestSchema),
     const updated = await Order.findById(req.params.id).populate('buyer');
     notifyOrderEvent({ user: updated.buyer, order: updated, eventType: 'REFUND_PROCESSED', extraNote: req.body.note || 'Refund submitted to Razorpay.' });
     return res.json({ order: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Product Image Upload (stored in PostgreSQL app_media so uploads work across all deployments)
+ */
+const mediaUploadSchema = z.object({
+  dataBase64: z.string().min(16).max(3800000),
+});
+
+function detectImageMimeType(bytes) {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+    return 'image/png';
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    bytes.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'image/webp';
+  }
+  return null;
+}
+
+router.post('/media', validate(mediaUploadSchema), async (req, res, next) => {
+  try {
+    const raw = req.body.dataBase64.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '');
+    const buffer = Buffer.from(raw, 'base64');
+    if (!buffer.length || buffer.length > 2 * 1024 * 1024) {
+      return res.status(400).json({ error: 'Image must be non-empty and at most 2 MB.' });
+    }
+    const mimeType = detectImageMimeType(buffer);
+    if (!mimeType) {
+      return res.status(400).json({ error: 'Unsupported image format. Upload a JPEG, PNG, or WebP file.' });
+    }
+    const id = crypto.randomBytes(12).toString('hex');
+    await pool.query(
+      'INSERT INTO app_media (id, mime_type, data, created_by) VALUES ($1, $2, $3, $4)',
+      [id, mimeType, buffer, req.user.email]
+    );
+    return res.status(201).json({ url: `/api/products/media/${id}`, mimeType });
   } catch (err) {
     next(err);
   }

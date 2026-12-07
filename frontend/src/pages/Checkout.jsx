@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check } from 'lucide-react';
+import { ArrowLeft, Check, ShieldCheck } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -45,6 +45,7 @@ export default function Checkout() {
   const [sellerState, setSellerState] = useState(settings.state || 'Uttar Pradesh');
   const [error, setError] = useState('');
   const [previewError, setPreviewError] = useState('');
+  const [confirmStep, setConfirmStep] = useState(false);
   const [busy, setBusy] = useState(false);
   const quantityErrors = getCartQuantityErrors(items);
 
@@ -84,6 +85,21 @@ export default function Checkout() {
       </div>
     );
   }
+
+  const handleReviewConfirm = (e) => {
+    e.preventDefault();
+    if (quantityErrors.length) {
+      setError(quantityErrors.map((item) => `${item.productName}: ${item.message}`).join(' '));
+      return;
+    }
+    if (!acceptedTerms) {
+      setError('Please accept the Terms & Conditions, Privacy Policy, and Refund Policy to place your order.');
+      return;
+    }
+    setError('');
+    setConfirmStep(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
@@ -173,8 +189,11 @@ export default function Checkout() {
         <div className="checkout-step done flex" style={{ justifyContent: 'center', gap: 5 }}>
           1. Review Cart <Check size={14} strokeWidth={2.5} />
         </div>
-        <div className="checkout-step active">2. GST &amp; Delivery</div>
-        <div className="checkout-step">3. Razorpay Advance Payment</div>
+        <div className={`checkout-step ${confirmStep ? 'done flex' : 'active'}`} style={confirmStep ? { justifyContent: 'center', gap: 5 } : undefined}>
+          2. GST &amp; Delivery {confirmStep && <Check size={14} strokeWidth={2.5} />}
+        </div>
+        <div className={`checkout-step ${confirmStep ? 'active' : ''}`}>3. Confirm Details</div>
+        <div className="checkout-step">4. Razorpay Advance Payment</div>
       </div>
 
       {quantityErrors.length > 0 && (
@@ -200,9 +219,70 @@ export default function Checkout() {
         </div>
       )}
 
-      <form onSubmit={handlePlaceOrder} className="flex layout-sidebar" style={{ alignItems: 'flex-start', gap: 22 }}>
+      <form onSubmit={confirmStep ? handlePlaceOrder : handleReviewConfirm} className="flex layout-sidebar" style={{ alignItems: 'flex-start', gap: 22 }}>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* Delivery Address */}
+          {confirmStep ? (
+            <div className="panel" style={{ borderColor: 'var(--navy)', boxShadow: 'var(--shadow-md)' }}>
+              <div className="between mb-2" style={{ paddingBottom: 12, borderBottom: '1px solid var(--line)' }}>
+                <div className="flex" style={{ gap: 8 }}>
+                  <ShieldCheck size={18} style={{ color: 'var(--navy)' }} />
+                  <h3 style={{ fontSize: 17, fontWeight: 800, color: 'var(--navy)' }}>
+                    Confirm Your Order &amp; Billing Details
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={busy || Boolean(pendingOrder)}
+                  onClick={() => setConfirmStep(false)}
+                >
+                  <ArrowLeft size={14} /> Edit Details
+                </button>
+              </div>
+
+              <div className="grid-2" style={{ gap: 14, fontSize: 13.5 }}>
+                <div>
+                  <div className="mut" style={{ fontSize: 11.5 }}>Business Name</div>
+                  <b className="dk">{address.businessName}</b>
+                </div>
+                <div>
+                  <div className="mut" style={{ fontSize: 11.5 }}>Contact Person &amp; Mobile</div>
+                  <b className="dk">{address.contactName} · {address.phone}</b>
+                </div>
+                <div>
+                  <div className="mut" style={{ fontSize: 11.5 }}>Buyer GSTIN</div>
+                  <b className="dk">{address.gstin || 'Unregistered / Not Provided'}</b>
+                </div>
+                <div>
+                  <div className="mut" style={{ fontSize: 11.5 }}>Freight Option</div>
+                  <b className="dk">
+                    {deliverySpeed === 'express' ? 'Express Priority Freight' : 'Standard Bulk Freight'}
+                  </b>
+                </div>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <div className="mut" style={{ fontSize: 11.5 }}>Billing &amp; Delivery Address</div>
+                  <b className="dk">
+                    {address.line1}, {address.city}, {address.state} - {address.pincode}
+                  </b>
+                </div>
+                {(poNumber || deliveryInstructions) && (
+                  <div style={{ gridColumn: '1 / -1' }}>
+                    <div className="mut" style={{ fontSize: 11.5 }}>PO &amp; Unloading Note</div>
+                    <b className="dk">
+                      {poNumber ? `PO: ${poNumber}` : ''}{poNumber && deliveryInstructions ? ' · ' : ''}{deliveryInstructions}
+                    </b>
+                  </div>
+                )}
+              </div>
+
+              <div className="panel-soft mt-3" style={{ fontSize: 12.5, color: 'var(--navy)' }}>
+                Please verify your GSTIN, state ({address.state}), and delivery address above. Confirming below will lock
+                your order details and open Razorpay to pay the {preview?.advancePercent ?? settings.advancePercent ?? 30}% advance.
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Delivery Address */}
           <div className="panel">
             <h3 className="mb-2" style={{ fontSize: 16, fontWeight: 800, color: 'var(--navy)' }}>
               1. Billing &amp; Delivery Address
@@ -384,6 +464,8 @@ export default function Checkout() {
               </span>
             </label>
           </div>
+            </>
+          )}
         </div>
 
         {/* Right Summary & payment split */}
@@ -483,15 +565,25 @@ export default function Checkout() {
                 </div>
               </div>
 
-              <button
-                type="submit"
-                className="btn btn-org btn-block btn-lg mt-2"
-                disabled={busy || Boolean(pendingOrder) || quantityErrors.length > 0}
-              >
-                {busy
-                  ? 'Creating Razorpay Order...'
-                  : `Pay ₹${preview.advanceAmount.toLocaleString('en-IN')} (${preview.advancePercent}%) & Place Request`}
-              </button>
+              {!confirmStep ? (
+                <button
+                  type="submit"
+                  className="btn btn-navy btn-block btn-lg mt-2"
+                  disabled={quantityErrors.length > 0}
+                >
+                  Confirm Your Details →
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  className="btn btn-org btn-block btn-lg mt-2"
+                  disabled={busy || Boolean(pendingOrder) || quantityErrors.length > 0}
+                >
+                  {busy
+                    ? 'Creating Razorpay Order...'
+                    : `Confirm & Pay ₹${preview.advanceAmount.toLocaleString('en-IN')} (${preview.advancePercent}%)`}
+                </button>
+              )}
             </>
           ) : (
             <p className="mut">{previewError || 'Calculating GST & totals...'}</p>

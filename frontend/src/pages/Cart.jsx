@@ -60,7 +60,8 @@ export default function Cart() {
       <div className="checkout-steps">
         <div className="checkout-step active">1. Review Cart</div>
         <div className="checkout-step">2. GST &amp; Delivery</div>
-        <div className="checkout-step">3. Razorpay Advance Payment</div>
+        <div className="checkout-step">3. Confirm Details</div>
+        <div className="checkout-step">4. Razorpay Advance Payment</div>
       </div>
 
       <div className="flex layout-sidebar" style={{ alignItems: 'flex-start', gap: 22 }}>

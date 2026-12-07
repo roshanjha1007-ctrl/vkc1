@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route, Link } from 'react-router-dom';
+import { Routes, Route, Link, Navigate, useSearchParams } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -13,9 +13,18 @@ import Checkout from './pages/Checkout';
 import OrderConfirmation from './pages/OrderConfirmation';
 import MyOrders from './pages/MyOrders';
 import InvoicePage from './pages/InvoicePage';
-import AuthPage from './pages/AuthPage';
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
+import ConfirmDetails from './pages/ConfirmDetails';
+import AboutUs from './pages/AboutUs';
+import ContactUs from './pages/ContactUs';
 import LegalPage from './pages/LegalPage';
 import AdminDashboard from './pages/admin/AdminDashboard';
+
+function AccountRedirect() {
+  const [searchParams] = useSearchParams();
+  return <Navigate to={searchParams.get('tab') === 'register' ? '/register' : '/login'} replace />;
+}
 
 function NotFound() {
   return (
@@ -44,7 +53,19 @@ export default function App() {
           <Route path="/products" element={<ProductList />} />
           <Route path="/p/:slug" element={<ProductDetail />} />
           <Route path="/cart" element={<Cart />} />
-          <Route path="/account" element={<AuthPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/account" element={<AccountRedirect />} />
+          <Route
+            path="/confirm-details"
+            element={
+              <ProtectedRoute>
+                <ConfirmDetails />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/about-us" element={<AboutUs />} />
+          <Route path="/contact-us" element={<ContactUs />} />
           <Route path="/terms" element={<LegalPage slug="terms" />} />
           <Route path="/privacy-policy" element={<LegalPage slug="privacy-policy" />} />
           <Route path="/refund-policy" element={<LegalPage slug="refund-policy" />} />

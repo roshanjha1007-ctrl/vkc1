@@ -467,7 +467,7 @@ export default function ProductDetail() {
               ) : (
                 <p className="mut">
                   Please{' '}
-                  <Link to="/account" style={{ color: 'var(--navy)', fontWeight: 700, textDecoration: 'underline' }}>
+                  <Link to="/login" style={{ color: 'var(--navy)', fontWeight: 700, textDecoration: 'underline' }}>
                     log in
                   </Link>{' '}
                   to submit a review.

@@ -171,6 +171,55 @@ router.get('/me', protect, (req, res) => {
   res.json({ user: req.user });
 });
 
+const updateProfileSchema = z.object({
+  businessName: z.string().min(2).max(150),
+  ownerName: z.string().min(2).max(100),
+  phone: z.string().min(10).max(20),
+  gstin: z
+    .string()
+    .max(15)
+    .optional()
+    .default('')
+    .refine(
+      (v) => !v || /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/i.test(v),
+      'Invalid 15-character Indian GSTIN format'
+    ),
+  buyerType: z
+    .enum(['Retailer / Kirana', 'Wholesaler', 'Distributor', 'HoReCa', 'Institution'])
+    .optional(),
+});
+
+router.patch('/me', protect, validate(updateProfileSchema), async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ error: 'Account not found.' });
+    user.businessName = req.body.businessName;
+    user.ownerName = req.body.ownerName;
+    user.phone = req.body.phone;
+    user.gstin = (req.body.gstin || '').trim().toUpperCase();
+    if (req.body.buyerType && user.role !== 'admin') {
+      user.buyerType = req.body.buyerType;
+    }
+    await user.save();
+    return res.json({
+      user: {
+        _id: user._id,
+        id: user._id,
+        businessName: user.businessName,
+        ownerName: user.ownerName,
+        email: user.email,
+        phone: user.phone,
+        gstin: user.gstin,
+        buyerType: user.buyerType,
+        role: user.role,
+        addresses: user.addresses,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/addresses', protect, validate(addressSchema), async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id);

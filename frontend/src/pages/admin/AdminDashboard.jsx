@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { X } from 'lucide-react';
+import { ImagePlus, Upload, X } from 'lucide-react';
 import api from '../../api/client';
 import { useStoreSettings } from '../../context/StoreSettingsContext';
 import MarkdownRenderer from '../../components/MarkdownRenderer';
+import CategoryImage from '../../components/CategoryImage';
+import { getProductImageCandidates } from '../../data/categoryImages';
 
 const CATEGORIES = [
   'Rice & Grains',
@@ -40,6 +42,7 @@ const EMPTY_PRODUCT = {
   hsnCode: '1006',
   gstRate: 5,
   stockQty: 5000,
+  images: [],
   isFeatured: false,
   isActive: true,
 };
@@ -74,6 +77,8 @@ export default function AdminDashboard() {
 
   const [editingProduct, setEditingProduct] = useState(null);
   const [isNewProduct, setIsNewProduct] = useState(false);
+  const [newImageUrl, setNewImageUrl] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   const loadAll = async () => {
     try {
@@ -189,20 +194,80 @@ export default function AdminDashboard() {
 
   const openEditProduct = (prod) => {
     setIsNewProduct(false);
+    setNewImageUrl('');
+    const existingImages = Array.isArray(prod.images)
+      ? prod.images
+          .map((img) => (typeof img === 'string' ? img : img?.url || img?.src || ''))
+          .map((u) => u.trim())
+          .filter(Boolean)
+      : [];
+    const initialImages = existingImages.length ? existingImages : getProductImageCandidates(prod);
     setEditingProduct({
       ...prod,
+      images: initialImages.map((url) => ({ url })),
       priceSlabs: prod.priceSlabs.map((s) => ({ ...s })),
     });
   };
 
   const openNewProduct = () => {
     setIsNewProduct(true);
-    setEditingProduct({ ...EMPTY_PRODUCT, priceSlabs: EMPTY_PRODUCT.priceSlabs.map((s) => ({ ...s })) });
+    setNewImageUrl('');
+    setEditingProduct({
+      ...EMPTY_PRODUCT,
+      images: [],
+      priceSlabs: EMPTY_PRODUCT.priceSlabs.map((s) => ({ ...s })),
+    });
+  };
+
+  const addImageUrlToEditing = () => {
+    const trimmed = newImageUrl.trim();
+    if (!trimmed) return;
+    setEditingProduct((prev) => ({
+      ...prev,
+      images: [...(prev.images || []), { url: trimmed }],
+    }));
+    setNewImageUrl('');
+  };
+
+  const handleImageFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setErr('Image file must be 2 MB or smaller.');
+      return;
+    }
+    setErr('');
+    setUploadingImage(true);
+    try {
+      const dataBase64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Could not read file.'));
+        reader.readAsDataURL(file);
+      });
+      const { data } = await api.post('/admin/media', { dataBase64 });
+      setEditingProduct((prev) => ({
+        ...prev,
+        images: [...(prev.images || []), { url: data.url }],
+      }));
+    } catch (uploadErr) {
+      setErr(uploadErr.response?.data?.error || 'Could not upload image.');
+    } finally {
+      setUploadingImage(false);
+    }
   };
 
   const saveProduct = async (e) => {
     e.preventDefault();
     setErr('');
+    const pendingUrl = newImageUrl.trim();
+    const normalizedImages = [
+      ...(editingProduct.images || []),
+      ...(pendingUrl ? [{ url: pendingUrl }] : []),
+    ]
+      .map((img) => ({ url: String(typeof img === 'string' ? img : img?.url || '').trim() }))
+      .filter((img) => img.url);
     const payload = {
       sku: editingProduct.sku,
       name: editingProduct.name,
@@ -217,6 +282,7 @@ export default function AdminDashboard() {
       basePrice: Number(editingProduct.basePrice),
       gstRate: Number(editingProduct.gstRate),
       stockQty: Number(editingProduct.stockQty),
+      images: normalizedImages,
       priceSlabs: editingProduct.priceSlabs.map((s) => ({
         minQty: Number(s.minQty),
         maxQty: s.maxQty === '' || s.maxQty === null ? null : Number(s.maxQty),
@@ -597,10 +663,15 @@ export default function AdminDashboard() {
                 {products.map((p) => (
                   <tr key={p._id}>
                     <td>
-                      <b style={{ color: 'var(--navy)' }}>{p.name}</b>{' '}
-                      {!p.isActive && <span className="chip chip-err">Hidden</span>}
-                      <div className="mut" style={{ fontSize: 11 }}>
-                        {p.sku} · {p.packSize}
+                      <div className="flex" style={{ gap: 10 }}>
+                        <CategoryImage product={p} className="category-image-order" />
+                        <div>
+                          <b style={{ color: 'var(--navy)' }}>{p.name}</b>{' '}
+                          {!p.isActive && <span className="chip chip-err">Hidden</span>}
+                          <div className="mut" style={{ fontSize: 11 }}>
+                            {p.sku} · {p.packSize}
+                          </div>
+                        </div>
                       </div>
                     </td>
                     <td>{p.category}</td>
@@ -1171,6 +1242,107 @@ export default function AdminDashboard() {
                   value={editingProduct.description}
                   onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })}
                 />
+              </div>
+
+              <div style={{ border: '1px dashed var(--line-d)', padding: 12, borderRadius: 10 }}>
+                <div className="between mb-2" style={{ flexWrap: 'wrap', gap: 8 }}>
+                  <b style={{ fontSize: 13, color: 'var(--navy)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <ImagePlus size={15} /> Product Images (Admin Only)
+                  </b>
+                  <label className="btn btn-sm btn-navy" style={{ cursor: uploadingImage ? 'wait' : 'pointer' }}>
+                    <Upload size={13} />
+                    {uploadingImage ? 'Uploading...' : 'Upload Image File'}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      style={{ display: 'none' }}
+                      disabled={uploadingImage}
+                      onChange={handleImageFileUpload}
+                    />
+                  </label>
+                </div>
+
+                <div className="flex mb-2" style={{ gap: 8 }}>
+                  <input
+                    type="text"
+                    className="input"
+                    placeholder="Paste image URL (https://... or /images/products/...)"
+                    value={newImageUrl}
+                    onChange={(e) => setNewImageUrl(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addImageUrlToEditing();
+                      }
+                    }}
+                  />
+                  <button type="button" className="btn btn-sm" onClick={addImageUrlToEditing}>
+                    + Add URL
+                  </button>
+                </div>
+
+                {(!editingProduct.images || editingProduct.images.length === 0) ? (
+                  <p className="mut" style={{ fontSize: 12 }}>
+                    No images added yet. Upload a JPEG/PNG/WebP image or add an image URL above.
+                  </p>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {editingProduct.images.map((img, idx) => (
+                      <div key={idx} className="flex" style={{ gap: 8, alignItems: 'center' }}>
+                        <img
+                          src={img.url}
+                          alt={`Preview ${idx + 1}`}
+                          style={{
+                            width: 44,
+                            height: 44,
+                            objectFit: 'cover',
+                            borderRadius: 6,
+                            border: '1px solid var(--line)',
+                            background: '#F1F5F9',
+                            flexShrink: 0,
+                          }}
+                        />
+                        <input
+                          type="text"
+                          className="input"
+                          value={img.url}
+                          onChange={(e) => {
+                            const next = [...editingProduct.images];
+                            next[idx] = { ...next[idx], url: e.target.value };
+                            setEditingProduct({ ...editingProduct, images: next });
+                          }}
+                        />
+                        {idx === 0 ? (
+                          <span className="chip chip-navy">Primary</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => {
+                              const next = [...editingProduct.images];
+                              const [chosen] = next.splice(idx, 1);
+                              next.unshift(chosen);
+                              setEditingProduct({ ...editingProduct, images: next });
+                            }}
+                          >
+                            Set Primary
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          aria-label={`Remove image ${idx + 1}`}
+                          onClick={() => {
+                            const next = editingProduct.images.filter((_, i) => i !== idx);
+                            setEditingProduct({ ...editingProduct, images: next });
+                          }}
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div style={{ border: '1px dashed var(--line-d)', padding: 12, borderRadius: 10 }}>

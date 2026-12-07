@@ -123,11 +123,11 @@ export default function Navbar() {
                 </>
               ) : (
                 <>
-                  <Link to="/account?tab=login" className="hdr-action-link">
+                  <Link to="/login" className="hdr-action-link">
                     <User size={17} strokeWidth={1.9} />
                     <span>Login</span>
                   </Link>
-                  <Link to="/account?tab=register" className="hdr-action-link">
+                  <Link to="/register" className="hdr-action-link">
                     <UserPlus size={17} strokeWidth={1.9} />
                     <span>Register</span>
                   </Link>
@@ -156,7 +156,7 @@ export default function Navbar() {
           <div className="container navrow-inner">
             <Link to="/categories" className="nav-all-cats">
               <LayoutGrid size={14} strokeWidth={2.2} />
-              <span>All Categories</span>
+              <span>View All Categories</span>
               <ChevronDown size={13} strokeWidth={2.2} />
             </Link>
             <div className="nav-links">

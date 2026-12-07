@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import api from '../api/client';
 import ProductCard from '../components/ProductCard';
 
@@ -66,7 +67,7 @@ export default function ProductList() {
         <b style={{ color: 'var(--navy)' }}>{category || 'Wholesale Grocery & Staples Catalog'}</b>
       </div>
 
-      <div className="between mb-3">
+      <div className="between mb-3" style={{ flexWrap: 'wrap', gap: 12 }}>
         <div>
           <h1 style={{ fontSize: 24, fontWeight: 800, color: 'var(--navy)' }}>
             {category || 'Wholesale Staples Catalog'}
@@ -75,6 +76,9 @@ export default function ProductList() {
             Direct 1P supply by BulkSetu Private Limited with tiered bulk slab pricing and GST invoices.
           </p>
         </div>
+        <Link to="/categories" className="btn btn-cats-highlight btn-sm">
+          View All Categories <ArrowRight size={14} />
+        </Link>
       </div>
 
       <div className="flex layout-sidebar" style={{ alignItems: 'flex-start', gap: 22 }}>
@@ -120,6 +124,9 @@ export default function ProductList() {
                   {c}
                 </button>
               ))}
+              <Link to="/categories" className="btn btn-cats-highlight btn-sm" style={{ marginTop: 4 }}>
+                View All Categories <ArrowRight size={14} />
+              </Link>
             </div>
           </div>
 

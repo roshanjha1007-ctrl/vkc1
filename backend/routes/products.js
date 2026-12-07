@@ -2,6 +2,7 @@ const express = require('express');
 const Product = require('../models/Product');
 const Review = require('../models/Review');
 const StoreSettings = require('../models/StoreSettings');
+const { pool } = require('../config/db');
 
 const router = express.Router();
 
@@ -137,6 +138,29 @@ router.get('/', async (req, res, next) => {
         pages: Math.ceil(total / limitNum),
       },
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /api/products/media/:id
+ * Serve admin-uploaded product images stored in PostgreSQL app_media
+ */
+router.get('/media/:id', async (req, res, next) => {
+  try {
+    const id = String(req.params.id || '').trim();
+    if (!/^[a-f\d]{24}$/i.test(id)) {
+      return res.status(404).json({ error: 'Media not found.' });
+    }
+    const { rows } = await pool.query('SELECT mime_type, data FROM app_media WHERE id = $1', [id]);
+    if (!rows.length) {
+      return res.status(404).json({ error: 'Media not found.' });
+    }
+    res.set('Content-Type', rows[0].mime_type);
+    res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    res.set('X-Content-Type-Options', 'nosniff');
+    return res.send(rows[0].data);
   } catch (err) {
     next(err);
   }

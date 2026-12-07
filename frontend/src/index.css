@@ -250,20 +250,26 @@ button, input, select, textarea { font-family: inherit; }
 }
 .navrow-inner::-webkit-scrollbar { display: none; }
 .nav-all-cats {
-  background: var(--navy);
+  background: linear-gradient(135deg, var(--org) 0%, var(--org-d) 100%);
   color: #FFFFFF;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 9px 15px;
+  font-size: 12.5px;
+  font-weight: 800;
+  padding: 9px 16px;
   margin: 6px 0;
   border-radius: 8px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-  transition: background-color .15s;
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.28);
+  transition: transform .15s, box-shadow .15s, filter .15s;
 }
-.nav-all-cats:hover { background: var(--navy-royal); color: #FFFFFF; }
+.nav-all-cats:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(249, 115, 22, 0.36);
+  filter: brightness(1.04);
+  color: #FFFFFF;
+}
 .nav-links {
   display: flex;
   align-items: center;
@@ -308,6 +314,36 @@ button, input, select, textarea { font-family: inherit; }
 .btn-navy:hover:not(:disabled) { background: var(--navy-royal); border-color: var(--navy-royal); color: #FFFFFF; }
 .btn-org { background: var(--org); border-color: var(--org); color: #FFFFFF; box-shadow: 0 4px 12px rgba(249, 115, 22, 0.22); }
 .btn-org:hover:not(:disabled) { background: var(--org-d); border-color: var(--org-d); color: #FFFFFF; }
+.btn-cats-highlight {
+  background: linear-gradient(135deg, var(--org) 0%, var(--org-d) 100%);
+  border-color: var(--org-d);
+  color: #FFFFFF;
+  font-weight: 800;
+  box-shadow: 0 4px 14px rgba(249, 115, 22, 0.3);
+}
+.btn-cats-highlight:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--org-d) 0%, #C2410C 100%);
+  border-color: #C2410C;
+  color: #FFFFFF;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(249, 115, 22, 0.38);
+}
+.footer-cats-highlight {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  background: rgba(249, 115, 22, 0.2);
+  border: 1px solid rgba(249, 115, 22, 0.65);
+  color: #FDBA74 !important;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 7px;
+}
+.footer-cats-highlight:hover {
+  background: var(--org);
+  border-color: var(--org);
+  color: #FFFFFF !important;
+}
 .btn-outline-white {
   background: transparent;
   border: 1px solid rgba(255, 255, 255, 0.65);
@@ -794,7 +830,7 @@ button, input, select, textarea { font-family: inherit; }
 /* Checkout Stepper */
 .checkout-steps {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 8px;
   margin-bottom: 18px;
 }

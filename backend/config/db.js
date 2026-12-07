@@ -118,6 +118,14 @@ const schema = `
     claimed_at timestamptz
   );
   CREATE INDEX IF NOT EXISTS app_webhook_events_retry_idx ON app_webhook_events (status, next_attempt_at);
+
+  CREATE TABLE IF NOT EXISTS app_media (
+    id varchar(24) PRIMARY KEY,
+    mime_type varchar(50) NOT NULL,
+    data bytea NOT NULL,
+    created_by varchar(150),
+    created_at timestamptz NOT NULL DEFAULT NOW()
+  );
 `;
 
 async function connectDB() {

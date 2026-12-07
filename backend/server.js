@@ -43,6 +43,9 @@ app.use(corsMiddleware);
 app.use(compression());
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
+// Allow larger JSON payloads strictly for admin image uploads before global 250kb limit
+app.use('/api/admin/media', express.json({ limit: '4mb' }));
+
 // Body parsing with strict size limit + rawBody capture for Razorpay webhooks
 app.use(
   express.json({
