@@ -1,14 +1,14 @@
 const categoryImages = {
-  'Flour & Besan': '/images/categories/flour-besan.webp',
-  'Rice & Grains': '/images/categories/rice-grains.webp',
-  'Pulses & Dal': '/images/categories/pulses-dal.webp',
-  'Edible Oils & Ghee': '/images/categories/oils-ghee.webp',
-  'Sugar & Salt': '/images/categories/sugar-salt.webp',
-  'Spices & Masala': '/images/categories/spices-masala.webp',
+  'Flour & Besan': '/images/categories/flour-besan.jpg',
+  'Rice & Grains': '/images/categories/rice-grains.jpg',
+  'Pulses & Dal': '/images/categories/pulses-dal.jpg',
+  'Edible Oils & Ghee': '/images/categories/oils-ghee.jpg',
+  'Sugar & Salt': '/images/categories/sugar-salt.jpg',
+  'Spices & Masala': '/images/categories/spices-masala.jpg',
 };
 
 export function getCategoryImage(category) {
-  return categoryImages[category] || '/images/categories/rice-grains.webp';
+  return categoryImages[category] || '/images/categories/rice-grains.jpg';
 }
 
 const productImages = {
@@ -20,13 +20,13 @@ const productImages = {
   'rajma-chitra': '/images/products/rajma-chitra.jpg',
   'mustard-oil': '/images/products/mustard-oil.jpg',
   'soybean-oil': '/images/products/soybean-oil.jpg',
-  'desi-ghee': '/images/products/desi-ghee.webp',
+  'desi-ghee': '/images/products/desi-ghee.jpg',
   'refined-sunflower-oil': '/images/products/refined-sunflower-oil.jpg',
   sugar: '/images/products/sugar.jpg',
   'turmeric-powder': '/images/products/turmeric-powder.jpg',
   'red-chilli-powder': '/images/products/red-chilli-powder.jpg',
   'garam-masala': '/images/products/garam-masala.jpg',
-  'salt-iodised': '/images/products/salt-iodised.webp',
+  'salt-iodised': '/images/products/salt-iodised.jpg',
   'chana-dal': '/images/products/chana-dal.jpg',
   'moong-dal': '/images/products/moong-dal.jpg',
   besan: '/images/products/besan.jpg',

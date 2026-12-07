@@ -19,7 +19,6 @@ import {
 import api from '../api/client';
 import ProductCard from '../components/ProductCard';
 import CategoryImage from '../components/CategoryImage';
-import { ForkliftHeroSvg } from '../components/BrandMark';
 import { useStoreSettings } from '../context/StoreSettingsContext';
 
 export default function Home() {
@@ -30,7 +29,6 @@ export default function Home() {
 
   const adv = Number(settings.advancePercent || 30);
   const bal = 100 - adv;
-  const copy = settings.storefrontCopy || {};
 
   useEffect(() => {
     api
@@ -43,9 +41,6 @@ export default function Home() {
       .catch(() => setError('Some storefront content could not be loaded.'));
   }, []);
 
-  const heroTitle = copy.heroTitle || "India's Most Trusted B2B Wholesale Platform";
-  const heroTitleParts = heroTitle.split(/\b(B2B)\b/);
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 36 }}>
       {error && (
@@ -57,60 +52,15 @@ export default function Home() {
       )}
 
       {/* Hero Banner */}
-      <section className="hero-gradient">
-        <div className="container hero-inner">
-          <div>
-            <span
-              className="chip"
-              style={{
-                background: 'rgba(249, 115, 22, 0.18)',
-                borderColor: 'rgba(249, 115, 22, 0.5)',
-                color: '#FED7AA',
-                letterSpacing: '0.06em',
-              }}
-            >
-              {copy.heroBadge || 'DIRECT B2B WHOLESALE'}
-            </span>
-            <h1 className="hero-title mt-2">
-              {heroTitleParts.map((part, idx) =>
-                part === 'B2B' ? (
-                  <span key={idx} className="accent">
-                    B2B
-                  </span>
-                ) : (
-                  <React.Fragment key={idx}>{part}</React.Fragment>
-                )
-              )}
-            </h1>
-            <p className="hero-subtitle">
-              {copy.heroSubtitle ||
-                `Order wholesale staples directly from ${settings.businessName || 'BulkSetu Private Limited'}. Pay just ${adv}% upfront via Razorpay and settle the remaining ${bal}% after Admin approval — before or after delivery.`}
-            </p>
-            <div className="flex mt-3" style={{ flexWrap: 'wrap', gap: 12 }}>
-              <Link to="/products" className="btn btn-org btn-lg">
-                Shop Wholesale Catalog
-              </Link>
-              <Link to="/categories" className="btn btn-outline-white btn-lg">
-                Browse Categories
-              </Link>
-            </div>
-            <div className="flex mt-2" style={{ flexWrap: 'wrap', gap: 14, fontSize: 12.5, color: '#BFDBFE' }}>
-              <span className="flex" style={{ gap: 5 }}>
-                <CheckCircle2 size={14} /> Automated CGST/SGST &amp; IGST Billing
-              </span>
-              <span className="flex" style={{ gap: 5 }}>
-                <CheckCircle2 size={14} /> Tiered Bulk Slab Pricing
-              </span>
-              <span className="flex" style={{ gap: 5 }}>
-                <CheckCircle2 size={14} /> Downloadable PDF Invoices
-              </span>
-            </div>
-          </div>
-
-          <div>
-            <ForkliftHeroSvg />
-          </div>
-        </div>
+      <section className="hero-banner">
+        <Link to="/products" className="hero-banner-link" aria-label="India's Most Trusted B2B Marketplace — Shop Now">
+          <img
+            src="/images/hero-banner.png"
+            alt="India's Most Trusted B2B Marketplace — Connect with verified manufacturers and wholesalers and grow your business"
+            className="hero-banner-img"
+            decoding="async"
+          />
+        </Link>
       </section>
 
       {/* Shop by Categories */}

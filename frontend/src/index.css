@@ -51,6 +51,22 @@ button, input, select, textarea { font-family: inherit; }
   background: linear-gradient(105deg, #071D49 0%, #0B2A63 50%, #154696 100%);
   color: #FFFFFF;
 }
+.hero-banner {
+  background: #01307A;
+  width: 100%;
+  overflow: hidden;
+}
+.hero-banner-link {
+  display: block;
+  width: 100%;
+}
+.hero-banner-img {
+  display: block;
+  width: 100%;
+  max-width: 1440px;
+  height: auto;
+  margin: 0 auto;
+}
 
 .card-hover {
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
